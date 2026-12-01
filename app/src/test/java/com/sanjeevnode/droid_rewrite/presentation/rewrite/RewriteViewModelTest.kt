@@ -144,6 +144,36 @@ class RewriteViewModelTest {
     }
 
     @Test
+    fun happyPathEmitsEveryStepInOrder() = runTest {
+        val viewModel = viewModel()
+        val states = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.state.collect { state ->
+                states += when (state) {
+                    is RewriteUiState.Loading -> "Loading(${state.personality?.name}, ${state.modelDisplayName})"
+                    is RewriteUiState.Result -> "Result(${state.text}, streaming=${state.streaming})"
+                    else -> state.javaClass.simpleName
+                }
+            }
+        }
+
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                "Waiting",
+                "Loading(null, null)",
+                "Loading(Plain English (STE), Gemini 3.5 Flash)",
+                "Result(Hello, streaming=true)",
+                "Result(Hello world., streaming=true)",
+                "Result(Hello world., streaming=false)",
+            ),
+            states,
+        )
+    }
+
+    @Test
     fun askEachTimeShowsThePickerFirstAndRewritesWithThePick() = runTest {
         settings.update { it.copy(askEachTime = true, activePersonalityId = professional.id) }
         val viewModel = viewModel()
