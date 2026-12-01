@@ -32,6 +32,15 @@ data class RewriteRequest(
     /** True while the text still has to be read from the clipboard. */
     val needsClipboard: Boolean get() = source == RewriteSource.Clipboard && text == null
 
+    /**
+     * This request as its caller can take it. A selection whose app did not start the sheet for a result (a plain
+     * `startActivity`, or `startActivityForResult` with a new task, whose result Android cancels at once) never
+     * receives a replacement: it is treated as read-only, so the sheet offers Copy and never auto-replaces into
+     * nowhere. [expectsResult] is whether the activity has a calling activity.
+     */
+    fun forCaller(expectsResult: Boolean): RewriteRequest =
+        if (expectsResult || source != RewriteSource.Selection) this else copy(readOnly = true)
+
     /** This request with [text] filled in; null (an empty clipboard) becomes empty text. */
     fun withText(text: String?): RewriteRequest = copy(text = text.orEmpty())
 

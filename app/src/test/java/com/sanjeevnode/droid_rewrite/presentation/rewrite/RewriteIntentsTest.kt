@@ -93,4 +93,17 @@ class RewriteIntentsTest {
             assertFalse(request.needsClipboard)
         }
     }
+
+    @Test
+    fun aSelectionWhoseCallerExpectsNoResultIsReadOnly() {
+        val editable = RewriteRequest(RewriteSource.Selection, "text", readOnly = false)
+
+        assertEquals(editable, editable.forCaller(expectsResult = true))
+        val noResult = editable.forCaller(expectsResult = false)
+        assertFalse(noResult.canReplace)
+        assertTrue(noResult.showsReadOnlyNote)
+
+        val shared = RewriteRequest(RewriteSource.Share, "text", readOnly = true)
+        assertEquals(shared, shared.forCaller(expectsResult = false))
+    }
 }

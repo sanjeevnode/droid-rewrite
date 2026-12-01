@@ -122,6 +122,20 @@ class RewriteActivityTest {
     }
 
     @Test
+    fun aCallerThatExpectsNoResultGetsCopyInsteadOfReplace() {
+        val intent = Intent(context, RewriteActivity::class.java)
+            .setAction(Intent.ACTION_PROCESS_TEXT)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, ORIGINAL)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+        scenario = ActivityScenario.launch(intent)
+        awaitResult()
+
+        compose.onNodeWithText(context.getString(R.string.rewrite_replace)).assertDoesNotExist()
+        compose.onNodeWithTag(RewriteSheetTags.PRIMARY_ACTION).assertTextEquals(context.getString(R.string.rewrite_copy))
+    }
+
+    @Test
     fun dismissingTheSheetCancels() {
         val scenario = launch(readOnly = false)
         awaitResult()

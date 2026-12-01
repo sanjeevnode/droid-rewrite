@@ -25,6 +25,7 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
  * source app; the sheet animates in and out, the window itself does not.
  *
  * Replace returns the result with `RESULT_OK` and `EXTRA_PROCESS_TEXT`; every other way out returns `RESULT_CANCELED`.
+ * A selection from a caller that did not ask for a result is read-only (see [RewriteRequest.forCaller]).
  * The clipboard is read once the window has focus, because Android 10+ only lets the focused app read it; a clip
  * marked private (a password) is not read at all, and a copied image or file has no text to rewrite.
  */
@@ -47,7 +48,8 @@ class RewriteActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         skipWindowAnimations()
         setResult(Activity.RESULT_CANCELED)
-        request = intent.toRewriteRequest()
+        // Only a caller that started the sheet for a result can take the rewrite back in place of its selection.
+        request = intent.toRewriteRequest().forCaller(expectsResult = callingActivity != null)
         // Recreated while the sheet was animating away: the previous instance never got to close.
         viewModel.closing?.let { closing ->
             close(closing)
