@@ -3,7 +3,9 @@ package com.sanjeevnode.droid_rewrite.presentation.components
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.ui.unit.dp
+import com.sanjeevnode.droid_rewrite.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Plain JVM tests for the small pieces of logic inside the components. */
@@ -21,6 +23,14 @@ class ComponentLogicTest {
         assertEquals(HapticFeedbackConstants.CONTEXT_CLICK, HapticKind.Confirm.constantFor(29))
         assertEquals(HapticFeedbackConstants.LONG_PRESS, HapticKind.Reject.constantFor(26))
         assertEquals(HapticFeedbackConstants.CLOCK_TICK, HapticKind.Tick.constantFor(33))
+    }
+
+    @Test
+    fun aSelectedSegmentShowsTheCheckInPlaceOfItsIcon() {
+        assertEquals(R.drawable.ic_check, segmentIcon(selected = true, icon = R.drawable.ic_dark_mode))
+        assertEquals(R.drawable.ic_check, segmentIcon(selected = true, icon = null))
+        assertEquals(R.drawable.ic_dark_mode, segmentIcon(selected = false, icon = R.drawable.ic_dark_mode))
+        assertNull(segmentIcon(selected = false, icon = null))
     }
 
     @Test

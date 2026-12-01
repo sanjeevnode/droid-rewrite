@@ -1,5 +1,6 @@
 package com.sanjeevnode.droid_rewrite.presentation.settings
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -157,6 +158,7 @@ internal fun AppearanceSection(state: SettingsUiState, actions: SettingsActions,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = RewriteDimens.gutter, end = RewriteDimens.gutter, bottom = RewriteDimens.space8),
+            icons = THEME_ORDER.map(::themeIcon),
         )
         if (showWallpaperColors) {
             SettingsSwitchRow(
@@ -171,3 +173,11 @@ internal fun AppearanceSection(state: SettingsUiState, actions: SettingsActions,
 }
 
 private val THEME_ORDER = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
+
+/** The icon beside a theme choice in the toggle. */
+@DrawableRes
+internal fun themeIcon(mode: ThemeMode): Int = when (mode) {
+    ThemeMode.SYSTEM -> R.drawable.ic_brightness_auto
+    ThemeMode.LIGHT -> R.drawable.ic_light_mode
+    ThemeMode.DARK -> R.drawable.ic_dark_mode
+}

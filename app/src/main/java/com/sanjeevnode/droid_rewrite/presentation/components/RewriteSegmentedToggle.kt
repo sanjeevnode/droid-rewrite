@@ -1,5 +1,6 @@
 package com.sanjeevnode.droid_rewrite.presentation.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,9 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
  * corners are 4dp, the inner corners 2dp, with 2dp gaps. The selected segment fills with `primary` and
  * shows a check; the others use the quiet `secondaryContainer`. Segments share the width equally and
  * keep equal heights when a label wraps at large font scales.
+ *
+ * [icons], when given, holds one decorative icon per option (the label names it). As in Material's segmented
+ * buttons, the check takes the selected segment's icon place.
  */
 @Composable
 fun RewriteSegmentedToggle(
@@ -47,7 +51,9 @@ fun RewriteSegmentedToggle(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    icons: List<Int>? = null,
 ) {
+    require(icons == null || icons.size == options.size) { "Give one icon per option" }
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
@@ -87,9 +93,10 @@ fun RewriteSegmentedToggle(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (selected) {
+                val icon = segmentIcon(selected, icons?.get(index))
+                if (icon != null) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_check),
+                        painter = painterResource(icon),
                         contentDescription = null,
                         tint = content,
                         modifier = Modifier.size(RewriteDimens.iconSmall),
@@ -101,6 +108,10 @@ fun RewriteSegmentedToggle(
         }
     }
 }
+
+/** The icon a segment shows: the check when [selected], else its own [icon] (none without one). */
+@DrawableRes
+internal fun segmentIcon(selected: Boolean, @DrawableRes icon: Int?): Int? = if (selected) R.drawable.ic_check else icon
 
 /** Outer corners 4dp, inner corners 2dp; a lone segment is 4dp all round. */
 internal fun segmentShape(index: Int, count: Int): RoundedCornerShape {
@@ -123,5 +134,11 @@ private val SEGMENT_GAP = 2.dp
 private fun RewriteSegmentedTogglePreview() = PreviewSurface {
     var selected by remember { mutableIntStateOf(0) }
     RewriteSegmentedToggle(listOf("Result", "Compare"), selected, { selected = it })
-    RewriteSegmentedToggle(listOf("System", "Light", "Dark"), 2, {}, Modifier.fillMaxWidth())
+    RewriteSegmentedToggle(
+        options = listOf("System", "Light", "Dark"),
+        selectedIndex = 2,
+        onSelect = {},
+        modifier = Modifier.fillMaxWidth(),
+        icons = listOf(R.drawable.ic_brightness_auto, R.drawable.ic_light_mode, R.drawable.ic_dark_mode),
+    )
 }
