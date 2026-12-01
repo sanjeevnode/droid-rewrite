@@ -20,6 +20,17 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 @Preview(name = "Dark", showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL)
 private annotation class SheetPreviews
 
+/** The sheet at 200% font size on a small phone: nothing may be cut or squeezed. */
+@Preview(name = "Light, 200% text", showBackground = true, widthDp = 360, fontScale = 2f)
+@Preview(
+    name = "Dark, 200% text",
+    showBackground = true,
+    widthDp = 360,
+    fontScale = 2f,
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
+private annotation class LargeTextPreviews
+
 @Composable
 private fun SheetPreviewSurface(state: RewriteUiState) {
     RewriteTheme {
@@ -86,10 +97,12 @@ private fun LoadingPreview() = SheetPreviewSurface(
 private fun StreamingPreview() = SheetPreviewSurface(result(streaming = true))
 
 @SheetPreviews
+@LargeTextPreviews
 @Composable
 private fun ResultEditablePreview() = SheetPreviewSurface(result())
 
 @SheetPreviews
+@LargeTextPreviews
 @Composable
 private fun ResultReadOnlyPreview() = SheetPreviewSurface(result(editable = false, note = true))
 
@@ -98,6 +111,7 @@ private fun ResultReadOnlyPreview() = SheetPreviewSurface(result(editable = fals
 private fun ComparePreview() = SheetPreviewSurface(result(compare = true))
 
 @SheetPreviews
+@LargeTextPreviews
 @Composable
 private fun ErrorPreview() = SheetPreviewSurface(
     RewriteUiState.Error(

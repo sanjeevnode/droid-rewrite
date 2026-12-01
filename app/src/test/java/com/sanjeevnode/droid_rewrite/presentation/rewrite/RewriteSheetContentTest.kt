@@ -12,7 +12,10 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -132,10 +135,23 @@ class RewriteSheetContentTest {
         show(result(editable = true))
 
         compose.onNodeWithText(string(R.string.rewrite_view_compare)).performClick()
-        compose.onNodeWithText(DefaultPersonalities.plainEnglish.name).performClick()
+        compose.onNodeWithText("Shorter").assertDoesNotExist()
+        compose.onNodeWithTag(RewriteSheetTags.SWITCHER).performClick()
         compose.onNodeWithText("Shorter").performClick()
 
         assertEquals(listOf("toggleCompare", "switch:starter-shorter"), events.calls)
+    }
+
+    @Test
+    fun pickingTheCurrentPersonalityClosesTheSwitcherWithoutRerunning() {
+        show(result(editable = true))
+
+        compose.onNodeWithTag(RewriteSheetTags.SWITCHER).performClick()
+        compose.onNodeWithText("Shorter").assertIsDisplayed()
+        compose.onAllNodesWithText(DefaultPersonalities.plainEnglish.name).filterToOne(isSelected()).performClick()
+
+        compose.onNodeWithText("Shorter").assertDoesNotExist()
+        assertEquals(emptyList<String>(), events.calls)
     }
 
     @Test
