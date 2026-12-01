@@ -64,8 +64,8 @@ object OutputCleaner {
 
     /**
      * True when [inside] closes the outer opening quote before the end, which means the first and last
-     * characters are two separate quotes rather than one wrapping pair. Apostrophes (a quote character with
-     * a letter or digit on both sides) are ignored.
+     * characters are two separate quotes rather than one wrapping pair. Apostrophes are ignored: a quote
+     * character with a letter or digit on both sides (`dog’s`), or a curly closing quote that starts a word (`’90s`).
      */
     private fun closesEarly(inside: String, open: Char, close: Char): Boolean {
         var depth = 0
@@ -89,6 +89,7 @@ object OutputCleaner {
         val wordAfter = after != null && after.isLetterOrDigit()
         return when {
             wordBefore && wordAfter -> QuoteRole.NEITHER
+            open != close && char == close && spaceBefore && wordAfter -> QuoteRole.NEITHER
             open != close -> if (char == open) QuoteRole.OPENING else QuoteRole.CLOSING
             spaceBefore && !spaceAfter -> QuoteRole.OPENING
             !spaceBefore && !wordAfter -> QuoteRole.CLOSING

@@ -87,6 +87,8 @@ class OutputCleanerTest {
     fun keepsApostrophesInsideSingleQuotes() {
         assertCleaned("It's fine, isn't it?", "'It's fine, isn't it?'")
         assertCleaned("The dog’s bone.", "‘The dog’s bone.’")
+        assertCleaned("The ’90s were fun.", "‘The ’90s were fun.’")
+        assertCleaned("The '90s were fun.", "'The '90s were fun.'")
     }
 
     @Test
