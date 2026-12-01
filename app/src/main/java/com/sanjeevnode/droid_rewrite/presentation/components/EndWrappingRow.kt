@@ -1,4 +1,4 @@
-package com.sanjeevnode.droid_rewrite.presentation.rewrite
+package com.sanjeevnode.droid_rewrite.presentation.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier

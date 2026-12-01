@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.Personality
 import com.sanjeevnode.droid_rewrite.presentation.components.EmptyState
+import com.sanjeevnode.droid_rewrite.presentation.components.EndWrappingRow
 import com.sanjeevnode.droid_rewrite.presentation.components.ErrorPanel
 import com.sanjeevnode.droid_rewrite.presentation.components.PersonalityChip
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonSize

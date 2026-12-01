@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.Personality
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.presentation.components.EndWrappingRow
 import com.sanjeevnode.droid_rewrite.presentation.components.ModelDropdown
 import com.sanjeevnode.droid_rewrite.presentation.components.PersonalityIconTile
 import com.sanjeevnode.droid_rewrite.presentation.components.ProviderSeal
@@ -113,8 +114,13 @@ internal fun ProviderSheet(
     }
 }
 
+/**
+ * One provider in [ProviderSheet]: its seal, name and model (or "No key"), and the selected mark. A provider
+ * without a key offers "Add key in Settings" instead; at large font sizes that button moves under the name rather
+ * than squeezing it, so the name always stays readable.
+ */
 @Composable
-private fun ProviderRow(
+internal fun ProviderRow(
     provider: Provider,
     selected: Boolean,
     hasKey: Boolean,
@@ -132,35 +138,48 @@ private fun ProviderRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProviderSeal(provider)
-        Column(Modifier.weight(1f)) {
-            Text(provider.displayName, style = MaterialTheme.typography.titleMedium)
-            when {
-                !hasKey -> Text(
-                    text = stringResource(R.string.home_provider_no_key),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                modelId != null -> Text(
-                    text = modelId,
-                    style = RewriteTextStyles.modelId,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                else -> Text(
-                    text = stringResource(R.string.home_provider_no_model),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        when {
-            !hasKey -> RewriteButton(
-                text = stringResource(R.string.home_provider_add_key),
-                onClick = onAddKey,
-                variant = RewriteButtonVariant.Text,
+        if (hasKey) {
+            ProviderName(provider, hasKey = true, modelId = modelId, modifier = Modifier.weight(1f))
+            if (selected) SelectedMark()
+        } else {
+            EndWrappingRow(
+                modifier = Modifier.weight(1f),
+                start = { ProviderName(provider, hasKey = false, modelId = null) },
+                end = {
+                    RewriteButton(
+                        text = stringResource(R.string.home_provider_add_key),
+                        onClick = onAddKey,
+                        variant = RewriteButtonVariant.Text,
+                    )
+                },
             )
-            selected -> SelectedMark()
+        }
+    }
+}
+
+/** The provider's name over its model id, "No model chosen" or "No key". */
+@Composable
+private fun ProviderName(provider: Provider, hasKey: Boolean, modelId: String?, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(provider.displayName, style = MaterialTheme.typography.titleMedium)
+        when {
+            !hasKey -> Text(
+                text = stringResource(R.string.home_provider_no_key),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            modelId != null -> Text(
+                text = modelId,
+                style = RewriteTextStyles.modelId,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            else -> Text(
+                text = stringResource(R.string.home_provider_no_model),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

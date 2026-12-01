@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiffResult
 import com.sanjeevnode.droid_rewrite.presentation.components.CompareText
+import com.sanjeevnode.droid_rewrite.presentation.components.EndWrappingRow
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButton
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonSize
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonVariant
