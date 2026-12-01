@@ -50,11 +50,12 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 
 /**
  * One provider in Settings: a header (seal, name, status tag, chevron) that expands to the key field, the key
- * test, the model picker and the links. The key is masked until the user shows it.
+ * test, the model picker and the links. The key is masked until the user shows it. The active provider's card
+ * has the 2dp `primary` outline that marks the active item everywhere in the app.
  */
 @Composable
 internal fun ProviderCard(state: ProviderUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
-    RewriteCard(modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
+    RewriteCard(modifier = modifier.fillMaxWidth(), active = state.active, contentPadding = PaddingValues(0.dp)) {
         ProviderHeader(state, onToggle = { actions.toggleExpanded(state.provider) })
         AnimatedVisibility(
             visible = state.expanded,
@@ -88,8 +89,16 @@ private fun ProviderHeader(state: ProviderUiState, onToggle: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProviderSeal(state.provider)
-        Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        ProviderStatusTag(state.tag)
+        // The tag moves under the name when both do not fit on one line (large font sizes, narrow screens).
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space8),
+            verticalArrangement = Arrangement.spacedBy(RewriteDimens.space4),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(name, style = MaterialTheme.typography.titleMedium)
+            ProviderStatusTag(state.tag)
+        }
         Icon(
             painter = painterResource(R.drawable.ic_expand_more),
             contentDescription = null,

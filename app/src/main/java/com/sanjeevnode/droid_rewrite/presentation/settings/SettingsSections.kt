@@ -1,9 +1,12 @@
 package com.sanjeevnode.droid_rewrite.presentation.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -14,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -42,18 +46,21 @@ internal fun BehaviorSection(state: SettingsUiState, actions: SettingsActions) {
             checked = state.askEachTime,
             onCheckedChange = actions::setAskEachTime,
             summary = stringResource(R.string.settings_ask_each_time_summary),
+            icon = R.drawable.ic_theater_comedy,
         )
         SettingsSwitchRow(
             title = stringResource(R.string.settings_auto_replace),
             checked = state.autoReplace,
             onCheckedChange = actions::setAutoReplace,
             summary = stringResource(R.string.settings_auto_replace_summary),
+            icon = R.drawable.ic_bolt,
         )
         SettingsSwitchRow(
             title = stringResource(R.string.settings_keep_history),
             checked = state.historyEnabled,
             onCheckedChange = actions::setHistoryEnabled,
             summary = stringResource(R.string.settings_keep_history_summary),
+            icon = R.drawable.ic_history,
         )
         TimeoutRow(seconds = state.timeoutSeconds, choices = state.timeoutChoices, onSelect = actions::setTimeout)
         SettingsActionRow(
@@ -119,11 +126,20 @@ private fun TimeoutRow(seconds: Int, choices: List<Int>, onSelect: (Int) -> Unit
 internal fun AppearanceSection(state: SettingsUiState, actions: SettingsActions, showWallpaperColors: Boolean) {
     val haptics = rememberHaptics()
     Column {
-        Text(
-            text = stringResource(R.string.settings_theme),
-            style = MaterialTheme.typography.bodyLarge,
+        // Laid out like a settings row (icon, then title), so it lines up with the rows around it.
+        Row(
             modifier = Modifier.padding(horizontal = RewriteDimens.gutter, vertical = RewriteDimens.space12),
-        )
+            horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space16),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_brightness_auto),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(RewriteDimens.icon),
+            )
+            Text(text = stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge)
+        }
         RewriteSegmentedToggle(
             options = listOf(
                 stringResource(R.string.settings_theme_system),
@@ -148,6 +164,7 @@ internal fun AppearanceSection(state: SettingsUiState, actions: SettingsActions,
                 checked = state.matchWallpaperColors,
                 onCheckedChange = actions::setMatchWallpaperColors,
                 summary = stringResource(R.string.settings_match_wallpaper_summary),
+                icon = R.drawable.ic_palette,
             )
         }
     }

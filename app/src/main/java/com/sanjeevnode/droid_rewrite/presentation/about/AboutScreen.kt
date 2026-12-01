@@ -205,3 +205,9 @@ private fun AboutLightPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
 private fun AboutDarkPreview() = RewriteTheme(themeMode = ThemeMode.DARK) {
     AboutContent(versionName = "1.0.42", onBack = {}, onOpenLicenses = {}, onOpenUrl = {})
 }
+
+@Preview(name = "About, 200% text", showBackground = true, widthDp = 360, heightDp = 1500, fontScale = 2f)
+@Composable
+private fun AboutLargeTextPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
+    AboutContent(versionName = "1.0.42", onBack = {}, onOpenLicenses = {}, onOpenUrl = {})
+}

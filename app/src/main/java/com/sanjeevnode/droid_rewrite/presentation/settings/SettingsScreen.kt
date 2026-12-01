@@ -192,3 +192,9 @@ private fun SettingsLightPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
 private fun SettingsDarkPreview() = RewriteTheme(themeMode = ThemeMode.DARK) {
     SettingsContent(sampleSettingsState(), SettingsActions.None, versionName = "1.0.42", showWallpaperColors = true)
 }
+
+@Preview(name = "Settings, 200% text", showBackground = true, widthDp = 360, heightDp = 2600, fontScale = 2f)
+@Composable
+private fun SettingsLargeTextPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
+    SettingsContent(sampleSettingsState(), SettingsActions.None, versionName = "1.0.42", showWallpaperColors = true)
+}
