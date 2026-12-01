@@ -30,6 +30,8 @@
     <string name="rewrite_empty_selection">Select some text first.</string>
     <string name="rewrite_empty_clipboard">Your clipboard is empty.</string>
     <string name="rewrite_empty_share">The shared item has no text.</string>
+    <string name="rewrite_too_long_title">This text is too long</string>
+    <string name="rewrite_too_long_body">Rewrite takes up to %1$s characters at a time, and this text has %2$s. Try a shorter part.</string>
     <string name="rewrite_private_clip_title">Your clipboard is private</string>
     <string name="rewrite_private_clip_body">It holds something marked private, like a password, so Rewrite did not read or send it. Copy the text you want to rewrite.</string>
 

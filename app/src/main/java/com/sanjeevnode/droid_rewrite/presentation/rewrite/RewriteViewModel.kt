@@ -8,6 +8,7 @@ import com.sanjeevnode.droid_rewrite.domain.model.Personality
 import com.sanjeevnode.droid_rewrite.domain.model.withAutoReplaceApp
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.text.RewriteLimits
 import com.sanjeevnode.droid_rewrite.domain.text.SelectionReplacement
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiff
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiffResult
@@ -92,6 +93,10 @@ class RewriteViewModel(
         val text = request.text
         if (request.privateClip || text.isNullOrBlank()) {
             mutableState.value = RewriteUiState.Empty(request.source, request.privateClip)
+            return
+        }
+        if (text.length > RewriteLimits.MAX_INPUT_CHARS) {
+            mutableState.value = RewriteUiState.TooLong(text.length, RewriteLimits.MAX_INPUT_CHARS)
             return
         }
         original = text

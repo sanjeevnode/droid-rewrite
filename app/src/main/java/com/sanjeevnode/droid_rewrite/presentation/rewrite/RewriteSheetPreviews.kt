@@ -129,4 +129,8 @@ private fun EmptyPreview() = SheetPreviewSurface(RewriteUiState.Empty(RewriteSou
 
 @SheetPreviews
 @Composable
+private fun TooLongPreview() = SheetPreviewSurface(RewriteUiState.TooLong(length = 48_210, limit = 20_000))
+
+@SheetPreviews
+@Composable
 private fun PrivateClipboardPreview() = SheetPreviewSurface(RewriteUiState.Empty(RewriteSource.Clipboard, privateClip = true))

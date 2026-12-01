@@ -11,6 +11,7 @@ import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.text.RewriteLimits
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiff
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteTextUseCase
 import kotlinx.coroutines.CompletableDeferred
@@ -448,6 +449,31 @@ class RewriteViewModelTest {
         viewModel.retry()
         advanceUntilIdle()
         assertEquals("Hello world.", (viewModel.state.value as RewriteUiState.Result).text)
+    }
+
+    @Test
+    fun textLongerThanOneRewriteTakesIsNeitherSentNorSaved() = runTest {
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+        val tooLong = "word ".repeat(RewriteLimits.MAX_INPUT_CHARS / 5) + "x"
+
+        viewModel.start(editable(tooLong))
+        advanceUntilIdle()
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertEquals(RewriteUiState.TooLong(tooLong.length, RewriteLimits.MAX_INPUT_CHARS), viewModel.state.value)
+        assertTrue(rewrite.requests.isEmpty())
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
+    fun textOfExactlyTheLimitIsRewritten() = runTest {
+        val viewModel = viewModel()
+        viewModel.start(editable("x".repeat(RewriteLimits.MAX_INPUT_CHARS)))
+        advanceUntilIdle()
+
+        assertEquals(1, rewrite.requests.size)
     }
 
     @Test

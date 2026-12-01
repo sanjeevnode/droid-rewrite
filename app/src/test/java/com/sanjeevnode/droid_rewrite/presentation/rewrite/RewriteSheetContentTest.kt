@@ -211,6 +211,18 @@ class RewriteSheetContentTest {
     }
 
     @Test
+    fun textThatIsTooLongSaysHowLongItMayBeAndCloses() {
+        show(RewriteUiState.TooLong(length = 48_210, limit = 20_000))
+
+        compose.onNodeWithText(string(R.string.rewrite_too_long_title)).assertIsDisplayed()
+        compose.onNodeWithText("Rewrite takes up to 20,000 characters at a time, and this text has 48,210. Try a shorter part.")
+            .assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.rewrite_close)).performClick()
+
+        assertEquals(listOf("dismiss"), events.calls)
+    }
+
+    @Test
     fun aPrivateClipboardSaysNothingWasSent() {
         show(RewriteUiState.Empty(RewriteSource.Clipboard, privateClip = true))
 

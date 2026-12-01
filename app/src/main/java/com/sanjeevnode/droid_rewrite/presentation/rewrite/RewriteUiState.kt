@@ -6,7 +6,8 @@ import com.sanjeevnode.droid_rewrite.domain.text.WordDiffResult
 
 /**
  * What the rewrite sheet shows. The flow is [Picking] (only with "ask each time") → [Loading] → [Result] or
- * [Error]; [Empty] when there is nothing to rewrite. [Waiting] draws nothing while the clipboard is read.
+ * [Error]; [Empty] when there is nothing to rewrite, [TooLong] when there is too much. [Waiting] draws nothing
+ * while the clipboard is read.
  */
 @Immutable
 sealed interface RewriteUiState {
@@ -18,6 +19,11 @@ sealed interface RewriteUiState {
      * something marked private (a password), which the sheet neither read nor sent.
      */
     data class Empty(val source: RewriteSource, val privateClip: Boolean = false) : RewriteUiState
+
+    /**
+     * The text has [length] characters, more than one rewrite takes ([limit]). Nothing was sent or saved.
+     */
+    data class TooLong(val length: Int, val limit: Int) : RewriteUiState
 
     /** "Ask each time": the user picks the personality first. [activeId] is the one marked as active. */
     data class Picking(

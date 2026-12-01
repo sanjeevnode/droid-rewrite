@@ -38,6 +38,7 @@ import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonSize
 import com.sanjeevnode.droid_rewrite.presentation.components.SwitcherChip
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
+import java.text.NumberFormat
 
 /** Side padding of everything in the sheet. */
 internal val SheetSidePadding = RewriteDimens.space24
@@ -68,6 +69,7 @@ fun RewriteSheetContent(
             is RewriteUiState.Working -> WorkingContent(state, events)
             // These have no text card to shrink: they scroll as a whole when large text makes them taller than the sheet.
             is RewriteUiState.Empty -> ScrollingContent { EmptyContent(state, onClose = events::dismiss) }
+            is RewriteUiState.TooLong -> ScrollingContent { TooLongContent(state, onClose = events::dismiss) }
             is RewriteUiState.Picking -> ScrollingContent { PickingContent(state, onPick = events::pick) }
             is RewriteUiState.Error -> ScrollingContent { ErrorContent(state.copy, events) }
         }
@@ -93,6 +95,17 @@ private fun EmptyContent(state: RewriteUiState.Empty, onClose: () -> Unit) {
     EmptyState(
         title = stringResource(title),
         body = stringResource(body),
+        actionLabel = stringResource(R.string.rewrite_close),
+        onAction = onClose,
+    )
+}
+
+@Composable
+private fun TooLongContent(state: RewriteUiState.TooLong, onClose: () -> Unit) {
+    val numbers = NumberFormat.getIntegerInstance()
+    EmptyState(
+        title = stringResource(R.string.rewrite_too_long_title),
+        body = stringResource(R.string.rewrite_too_long_body, numbers.format(state.limit), numbers.format(state.length)),
         actionLabel = stringResource(R.string.rewrite_close),
         onAction = onClose,
     )
