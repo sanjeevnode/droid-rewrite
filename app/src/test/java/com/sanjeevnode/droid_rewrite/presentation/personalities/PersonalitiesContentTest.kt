@@ -1,11 +1,17 @@
 package com.sanjeevnode.droid_rewrite.presentation.personalities
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.test.core.app.ApplicationProvider
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
@@ -87,6 +93,26 @@ class PersonalitiesContentTest {
         setList(loaded)
         compose.onNodeWithText(context.getString(R.string.personalities_new)).performClick()
         assertEquals(listOf<String?>(null), editorRequests)
+    }
+
+    @OptIn(ExperimentalTestApi::class) // performCustomAccessibilityActionWithLabel
+    @Test
+    fun talkBackCanMoveCardsWithinTheList() {
+        setList(loaded)
+        val moveUp = context.getString(R.string.personalities_move_up)
+        val moveDown = context.getString(R.string.personalities_move_down)
+        val first = compose.onNodeWithText(DefaultPersonalities.plainEnglish.name)
+        first.assert(hasCustomAction(moveDown))
+        first.assert(!hasCustomAction(moveUp))
+
+        first.performCustomAccessibilityActionWithLabel(moveDown)
+        compose.onNodeWithText(DefaultPersonalities.starters.first().name).performCustomAccessibilityActionWithLabel(moveUp)
+
+        assertEquals(listOf("down:${DefaultPersonalities.PLAIN_ENGLISH_ID}", "up:${DefaultPersonalities.starters.first().id}"), calls)
+    }
+
+    private fun hasCustomAction(label: String) = SemanticsMatcher("has custom action $label") { node ->
+        node.config.getOrNull(SemanticsActions.CustomActions).orEmpty().any { it.label == label }
     }
 
     @Test

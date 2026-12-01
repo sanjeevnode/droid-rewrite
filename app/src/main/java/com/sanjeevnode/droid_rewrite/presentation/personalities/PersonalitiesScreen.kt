@@ -144,13 +144,14 @@ private fun PersonalityList(state: PersonalitiesUiState, actions: PersonalitiesA
     var dragging by remember { mutableStateOf(false) }
     val shown = dragOrder?.let { order -> state.personalities.orderedBy(order) { it.id } } ?: state.personalities
     val currentShown by rememberUpdatedState(shown)
+    val saved by rememberUpdatedState(state.personalities)
     LaunchedEffect(state.personalities) {
         if (!dragging) dragOrder = null
     }
     val onDrop = {
         dragging = false
         val order = dragOrder
-        if (order != null && order != state.personalities.map { it.id }) actions.reorder(order) else dragOrder = null
+        if (order != null && order != saved.map { it.id }) actions.reorder(order) else dragOrder = null
     }
 
     val listState = rememberLazyListState()
@@ -179,8 +180,22 @@ private fun PersonalityList(state: PersonalitiesUiState, actions: PersonalitiesA
     ) {
         itemsIndexed(shown, key = { _, personality -> personality.id }) { index, personality ->
             val accessibilityMoves = buildList {
-                if (index > 0) add(CustomAccessibilityAction(moveUp) { actions.moveUp(personality.id); true })
-                if (index < shown.lastIndex) add(CustomAccessibilityAction(moveDown) { actions.moveDown(personality.id); true })
+                if (index > 0) {
+                    add(
+                        CustomAccessibilityAction(moveUp) {
+                            actions.moveUp(personality.id)
+                            true
+                        },
+                    )
+                }
+                if (index < shown.lastIndex) {
+                    add(
+                        CustomAccessibilityAction(moveDown) {
+                            actions.moveDown(personality.id)
+                            true
+                        },
+                    )
+                }
             }
             ReorderableItem(reorderState, key = personality.id) { isDragging ->
                 PersonalityCard(
