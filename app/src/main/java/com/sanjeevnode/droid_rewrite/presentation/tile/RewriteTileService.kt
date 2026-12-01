@@ -52,10 +52,15 @@ class RewriteTileService : TileService() {
     private fun startActivityAndCollapseBeforeU(intent: Intent) = startActivityAndCollapse(intent)
 
     companion object {
-        /** Opens [RewriteActivity] for the clipboard, in a new task because a service has no task of its own. */
+        /**
+         * Opens [RewriteActivity] for the clipboard, in a new task because a service has no task of its own.
+         * The task is cleared first: a sheet left in the background (the user pressed Home) would otherwise be
+         * brought back with its old result instead of rewriting what is on the clipboard now. The app shortcut
+         * gets the same flags from the system.
+         */
         fun rewriteClipboardIntent(context: Context): Intent = Intent(context, RewriteActivity::class.java)
             .setAction(RewriteRequest.ACTION_REWRITE_CLIPBOARD)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
         /** [intent] as the immutable PendingIntent Android 14+ requires for `startActivityAndCollapse`. */
         fun rewriteClipboardPendingIntent(context: Context, intent: Intent = rewriteClipboardIntent(context)): PendingIntent =

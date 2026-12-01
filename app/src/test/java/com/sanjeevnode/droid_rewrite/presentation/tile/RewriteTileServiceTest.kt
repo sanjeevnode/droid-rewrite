@@ -21,12 +21,14 @@ class RewriteTileServiceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun intentOpensTheSheetForTheClipboardInANewTask() {
+    fun intentOpensAFreshSheetForTheClipboardInANewTask() {
         val intent = RewriteTileService.rewriteClipboardIntent(context)
 
         assertEquals(RewriteRequest.ACTION_REWRITE_CLIPBOARD, intent.action)
         assertEquals(RewriteActivity::class.java.name, intent.component?.className)
         assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        // A sheet left in the background must not come back with an old result.
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
         assertTrue(intent.toRewriteRequest().needsClipboard)
     }
 
