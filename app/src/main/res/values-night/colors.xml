@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window">@color/window_dark</color>
+    <!-- 真朱 Shinshu for dark surfaces (the dark scheme's primary). -->
+    <color name="accent">#FFFFB3AD</color>
+</resources>

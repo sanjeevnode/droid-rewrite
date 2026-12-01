@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Rewrite.Launch" parent="Theme.Rewrite">
-        <item name="android:windowSplashScreenBackground">@color/window_light</item>
+        <!-- Follows the dark theme, so a dark-mode cold start never flashes a paper-white splash. -->
+        <item name="android:windowSplashScreenBackground">@color/window</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
     </style>
