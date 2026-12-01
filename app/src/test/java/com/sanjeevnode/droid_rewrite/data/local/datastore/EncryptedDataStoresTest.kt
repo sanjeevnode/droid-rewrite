@@ -24,7 +24,12 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import com.sanjeevnode.droid_rewrite.data.local.crypto.AeadCipher
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.fail
 import java.io.File
+import java.io.IOException
+import java.security.ProviderException
 
 @RunWith(RobolectricTestRunner::class)
 class EncryptedDataStoresTest {
@@ -147,5 +152,36 @@ class EncryptedDataStoresTest {
         val reopened = testStores(swapped, softwareCipher(key)) { resets += it }
         assertEquals(emptyList<HistoryEntry>(), reopened.history.data.first())
         assertEquals(listOf(LocalStore.HISTORY), resets)
+    }
+
+    @Test
+    fun aKeystoreFailureKeepsTheFileSoALaterReadGetsTheData() = runTest {
+        val key = softwareKey()
+        val directory = tmp.newFolder()
+        testStores(directory, softwareCipher(key)).apiKeys.updateData { ApiKeys(mapOf(Provider.OPENAI to "sk-SECRET")) }
+        val copy = copyOfStoreFiles(directory)
+        val file = File(copy, LocalStore.API_KEYS.fileName)
+        val sealed = file.readBytes()
+
+        val failingKeystore = object : AeadCipher {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray = throw ProviderException("Keystore operation failed")
+            override fun decrypt(ciphertext: ByteArray, associatedData: ByteArray): ByteArray = throw ProviderException("Keystore operation failed")
+        }
+        val resets = mutableListOf<LocalStore>()
+        val failing = testStores(copy, failingKeystore) { resets += it }
+        val readError = runCatching { failing.apiKeys.data.first() }.exceptionOrNull()
+        // DataStore wraps the serializer's IOException in its own ("Inoperable file").
+        assertTrue(readError.toString(), generateSequence(readError) { it.cause }.any { it is StoreUnavailableException })
+        try {
+            failing.apiKeys.updateData { ApiKeys() }
+            fail("A write must not replace a file that could not be read")
+        } catch (_: IOException) {
+            // Expected: the store could not be read, so nothing is written.
+        }
+        assertEquals(emptyList<LocalStore>(), resets)
+        assertArrayEquals(sealed, file.readBytes())
+
+        val later = testStores(copyOfStoreFiles(copy), softwareCipher(key))
+        assertEquals("sk-SECRET", later.apiKeys.data.first().byProvider[Provider.OPENAI])
     }
 }

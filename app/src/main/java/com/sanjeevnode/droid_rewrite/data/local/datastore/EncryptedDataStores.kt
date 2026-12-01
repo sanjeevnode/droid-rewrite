@@ -27,8 +27,9 @@ import java.io.File
  * One encrypted DataStore per [LocalStore].
  *
  * Build exactly one instance per process (DataStore allows a single active store per file). Each store
- * resets to its default when its file cannot be decrypted or parsed, for example when the Keystore key was
- * lost, instead of crashing.
+ * resets to its default when its file cannot be decrypted with the key (for example when the Keystore key was
+ * lost) or cannot be parsed, instead of crashing. A Keystore failure is not a bad file: after a few retries
+ * the read fails with [StoreUnavailableException] and the file is kept (see [EncryptedJsonSerializer]).
  */
 class EncryptedDataStores(
     val settings: DataStore<AppSettings>,
@@ -48,7 +49,7 @@ class EncryptedDataStores(
 
         /**
          * Stores in `filesDir/datastore/`. [onReset] is called (on the store's scope) when a store had to be
-         * reset to its default because its file could not be decrypted or parsed.
+         * reset to its default because its file could not be decrypted with the key or parsed.
          */
         fun create(
             context: Context,

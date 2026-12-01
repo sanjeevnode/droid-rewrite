@@ -17,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import java.security.InvalidAlgorithmParameterException
 import java.security.KeyStoreException
 import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import javax.crypto.SecretKey
 
 /** The Keystore itself is not available on the JVM; this checks the key's parameters and the StrongBox fallback. */
@@ -95,5 +96,28 @@ class AndroidKeystoreKeyProviderTest {
             AndroidKeystoreKeyProvider.createPreferringStrongBox("alias", Build.VERSION_CODES.P, generator)
         }
         assertEquals(listOf(true, false), generator.strongBoxRequests)
+    }
+
+    @Test
+    fun aMissingKeyIsCreated() {
+        val created = softwareKey()
+        assertSame(created, AndroidKeystoreKeyProvider.loadOrCreate(load = { null }, create = { created }))
+    }
+
+    @Test
+    fun aStoredKeyIsUsedAsItIs() {
+        val stored = softwareKey()
+        assertSame(stored, AndroidKeystoreKeyProvider.loadOrCreate(load = { stored }, create = { error("must not create") }))
+    }
+
+    @Test
+    fun aKeystoreErrorWhileLoadingIsThrownAndNeverReplacesTheKey() {
+        var created = 0
+        val failure = UnrecoverableKeyException("Failed to obtain information about key")
+        val thrown = assertThrows(UnrecoverableKeyException::class.java) {
+            AndroidKeystoreKeyProvider.loadOrCreate(load = { throw failure }, create = { created++; softwareKey() })
+        }
+        assertSame(failure, thrown)
+        assertEquals(0, created)
     }
 }

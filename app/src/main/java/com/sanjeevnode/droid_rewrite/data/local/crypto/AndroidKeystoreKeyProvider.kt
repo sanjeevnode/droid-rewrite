@@ -4,6 +4,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.GeneralSecurityException
+import java.security.Key
 import java.security.KeyStore
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
@@ -17,8 +18,11 @@ import javax.crypto.SecretKey
  * app can read its data without a lock-screen prompt. On API 28+ it is created in StrongBox when the
  * device has one; otherwise in the regular (TEE-backed) Keystore.
  *
- * If the key is lost (for example after a device restore), a new key is created; data written with the
- * old key then fails to decrypt and each store resets to its defaults.
+ * A new key is created only when the Keystore reports that it has none for the alias (a fresh install, or a
+ * key lost in a device restore); data written with a lost key then fails to decrypt and each store resets to
+ * its defaults. Any other failure to read the key is thrown and the key is kept: Android reports every
+ * Keystore error but "not found" (a busy or failing Keystore service included) as [UnrecoverableKeyException],
+ * so treating that as a lost key would destroy the user's data over a passing failure.
  */
 class AndroidKeystoreKeyProvider(private val alias: String = DEFAULT_ALIAS) : SecretKeyProvider {
 
@@ -35,13 +39,7 @@ class AndroidKeystoreKeyProvider(private val alias: String = DEFAULT_ALIAS) : Se
 
     private fun loadOrCreate(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val existing = try {
-            keyStore.getKey(alias, null) as? SecretKey
-        } catch (_: UnrecoverableKeyException) {
-            keyStore.deleteEntry(alias)
-            null
-        }
-        return existing ?: create()
+        return loadOrCreate(load = { keyStore.getKey(alias, null) }, create = ::create)
     }
 
     private fun create(): SecretKey = createPreferringStrongBox(alias, Build.VERSION.SDK_INT, ::generate)
@@ -57,6 +55,16 @@ class AndroidKeystoreKeyProvider(private val alias: String = DEFAULT_ALIAS) : Se
         const val KEY_SIZE_BITS = 256
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private val CREATION_LOCK = Any()
+
+        /**
+         * The key [load] returns, or a new one from [create] when [load] returns null (the Keystore's "key not
+         * found"). A failure of [load] propagates unchanged, so nothing is deleted or replaced because of it; the
+         * next [key] call tries again.
+         */
+        internal fun loadOrCreate(load: () -> Key?, create: () -> SecretKey): SecretKey {
+            val existing = load() ?: return create()
+            return existing as? SecretKey ?: throw UnrecoverableKeyException("The data key is not a secret key")
+        }
 
         /**
          * Generates the key in StrongBox on API 28+ ([sdkInt]) and falls back to the regular Keystore when
