@@ -10,9 +10,11 @@ import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
+import com.sanjeevnode.droid_rewrite.presentation.main.launchWrite
 import com.sanjeevnode.droid_rewrite.presentation.settings.Failure
 import com.sanjeevnode.droid_rewrite.presentation.settings.KeyTestState
 import com.sanjeevnode.droid_rewrite.presentation.settings.runKeyTest
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +54,7 @@ class OnboardingViewModel(
 
     private var providerChosen = false
     private var finishing = false
+    private val keyTestJobs = mutableMapOf<Provider, Job>()
 
     init {
         viewModelScope.launch {
@@ -73,12 +76,18 @@ class OnboardingViewModel(
         mutableState.update { it.copy(selectedProvider = provider) }
     }
 
-    /** The user typed or pasted into the key field of the selected provider. */
-    fun onKeyChange(value: String) = mutableState.update { current ->
-        current.copy(
-            keyDrafts = current.keyDrafts + (current.selectedProvider to value),
-            keyTests = current.keyTests + (current.selectedProvider to KeyTestState.Idle),
-        )
+    /**
+     * The user typed or pasted into the key field of the selected provider. A test of the previous text still
+     * running is stopped, so a key the user has since changed is never saved.
+     */
+    fun onKeyChange(value: String) {
+        keyTestJobs.remove(mutableState.value.selectedProvider)?.cancel()
+        mutableState.update { current ->
+            current.copy(
+                keyDrafts = current.keyDrafts + (current.selectedProvider to value),
+                keyTests = current.keyTests + (current.selectedProvider to KeyTestState.Idle),
+            )
+        }
     }
 
     /** Pastes [clipboard] (trimmed) into the key field; nothing happens when the clipboard has no text. */
@@ -93,22 +102,23 @@ class OnboardingViewModel(
         if (current.keyTest == KeyTestState.Testing) return
         val provider = current.selectedProvider
         val candidate = current.keyDraft
+        keyTestJobs.remove(provider)?.cancel()
         setKeyTest(provider, KeyTestState.Testing)
-        viewModelScope.launch {
+        keyTestJobs[provider] = viewModelScope.launch {
             val result = runKeyTest { testApiKey(provider, candidate) }
-            if (result is KeyTestState.Valid) settings.update { it.copy(activeProvider = provider) }
             mutableState.update { now ->
                 val unchanged = now.keyDrafts[provider].orEmpty() == candidate
                 now.copy(keyTests = now.keyTests + (provider to if (unchanged) result else KeyTestState.Idle))
             }
             effectChannel.trySend(if (result is KeyTestState.Valid) OnboardingEffect.KeyAccepted else OnboardingEffect.KeyRejected)
+            if (result is KeyTestState.Valid) saveOrSay { settings.update { it.copy(activeProvider = provider) } }
         }
     }
 
     /** The user picked [model] for the selected provider. Only the user's tap chooses a model. */
     fun selectModel(model: String) {
         val provider = mutableState.value.selectedProvider
-        viewModelScope.launch { settings.update { it.copy(selectedModels = it.selectedModels + (provider to model)) } }
+        launchWrite(onFailure = ::saveFailed) { settings.update { it.copy(selectedModels = it.selectedModels + (provider to model)) } }
     }
 
     /** Reloads the selected provider's model list with its saved key. */
@@ -151,15 +161,36 @@ class OnboardingViewModel(
         if (newlySucceeded) effectChannel.trySend(OnboardingEffect.Succeeded)
     }
 
-    /** Skip, Done and Start: marks onboarding as completed, then emits [OnboardingEffect.Finished] once. */
+    /**
+     * Skip, Done and Start: marks onboarding as completed, then emits [OnboardingEffect.Finished] once. If that
+     * cannot be saved, onboarding stays, says so, and can be finished again.
+     */
     fun finish() {
         if (finishing) return
         finishing = true
-        viewModelScope.launch {
+        launchWrite(
+            onFailure = {
+                finishing = false
+                saveFailed()
+            },
+        ) {
             settings.update { it.copy(onboardingCompleted = true) }
             effectChannel.send(OnboardingEffect.Finished)
         }
     }
+
+    /** Runs [write]; if it fails (a full disk, a Keystore error), tells the user instead of crashing. */
+    private suspend fun saveOrSay(write: suspend () -> Unit) {
+        try {
+            write()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            saveFailed()
+        }
+    }
+
+    private suspend fun saveFailed() = effectChannel.send(OnboardingEffect.SaveFailed)
 
     private fun setKeyTest(provider: Provider, test: KeyTestState) =
         mutableState.update { it.copy(keyTests = it.keyTests + (provider to test)) }

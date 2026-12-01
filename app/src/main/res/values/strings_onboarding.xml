@@ -6,6 +6,7 @@
     <string name="onboarding_done">Done</string>
     <string name="onboarding_start">Start</string>
     <string name="onboarding_step_of">Step %1$d of %2$d</string>
+    <string name="onboarding_write_failed">Couldn\'t save that change. Try again.</string>
 
     <!-- Step 1: welcome -->
     <string name="onboarding_welcome_title">Rewrite text anywhere</string>

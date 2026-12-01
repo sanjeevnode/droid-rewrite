@@ -9,7 +9,10 @@ import com.sanjeevnode.droid_rewrite.domain.model.HistoryEntry
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import com.sanjeevnode.droid_rewrite.domain.model.ThemeMode
+import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
+import com.sanjeevnode.droid_rewrite.domain.repository.HistoryRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
+import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.text.ModelSuggester
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
@@ -26,6 +29,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -38,7 +42,7 @@ class SettingsViewModelTest {
     private val models = FakeModelRepository(remote = mapOf(Provider.GEMINI to geminiModels))
     private val history = FakeHistoryRepository()
 
-    private fun viewModel(modelRepository: ModelRepository = models) = SettingsViewModel(
+    private fun viewModel(modelRepository: ModelRepository = models, settings: SettingsRepository = this.settings) = SettingsViewModel(
         settings = settings,
         apiKeys = keys,
         models = modelRepository,
@@ -170,7 +174,7 @@ class SettingsViewModelTest {
         assertTrue(gemini.hasKey)
         assertEquals("AIza-new", keys.savedKey(Provider.GEMINI))
         assertEquals(geminiModels, gemini.models)
-        assertEquals(KeyFeedback.Accepted, vm.keyFeedback.first())
+        assertEquals(SettingsFeedback.Accepted, vm.feedback.first())
     }
 
     @Test
@@ -187,7 +191,7 @@ class SettingsViewModelTest {
         assertEquals(KeyTestState.Invalid(rejection), gemini.keyTest)
         assertFalse(gemini.hasKey)
         assertNull(keys.savedKey(Provider.GEMINI))
-        assertEquals(KeyFeedback.Rejected, vm.keyFeedback.first())
+        assertEquals(SettingsFeedback.Rejected, vm.feedback.first())
     }
 
     @Test
@@ -265,6 +269,83 @@ class SettingsViewModelTest {
         assertEquals("", gemini.keyDraft)
         assertEquals(KeyTestState.Idle, gemini.keyTest)
         assertFalse(gemini.canTestKey)
+    }
+
+    @Test
+    fun anOlderTestThatFinishesLastNeverOverwritesTheNewerKey() = runTest {
+        val gated = PerCallGatedModelRepository(models)
+        val vm = viewModel(gated)
+        observe(vm)
+        vm.onKeyChange(Provider.GEMINI, "AIza-first")
+        vm.testKey(Provider.GEMINI)
+        vm.onKeyChange(Provider.GEMINI, "AIza-second")
+        vm.testKey(Provider.GEMINI)
+
+        gated.open(1)
+        gated.open(0)
+        advanceUntilIdle()
+
+        assertEquals("AIza-second", keys.savedKey(Provider.GEMINI))
+        assertEquals(listOf(Provider.GEMINI to "AIza-second"), keys.saves)
+        assertEquals(KeyTestState.Valid(geminiModels.size), vm.card(Provider.GEMINI).keyTest)
+    }
+
+    @Test
+    fun aTestOfTextTheUserChangedIsNotSavedAfterTheKeyIsRemoved() = runTest {
+        keys.setKey(Provider.GEMINI, "AIza-saved")
+        val gated = PerCallGatedModelRepository(models)
+        val vm = viewModel(gated)
+        observe(vm)
+        vm.onKeyChange(Provider.GEMINI, "AIza-first")
+        vm.testKey(Provider.GEMINI)
+        vm.onKeyChange(Provider.GEMINI, "AIza-second")
+        vm.testKey(Provider.GEMINI)
+
+        vm.removeKey(Provider.GEMINI)
+        gated.open(0)
+        gated.open(1)
+        advanceUntilIdle()
+
+        assertNull(keys.savedKey(Provider.GEMINI))
+    }
+
+    @Test
+    fun aFailedSaveIsReportedInsteadOfCrashing() = runTest {
+        val failing = FailingSettingsRepository()
+        val vm = viewModel(settings = failing)
+        observe(vm)
+
+        vm.setAutoReplace(true)
+
+        assertEquals(SettingsFeedback.SaveFailed, vm.feedback.first())
+        assertFalse(vm.state.value.autoReplace)
+    }
+
+    @Test
+    fun aFailedHistoryClearOrKeyRemovalIsReportedAndKeepsTheKey() = runTest {
+        keys.setKey(Provider.GEMINI, "AIza-saved")
+        val vm = SettingsViewModel(
+            settings = settings,
+            apiKeys = object : ApiKeyRepository by keys {
+                override suspend fun setKey(provider: Provider, key: String?) = throw IOException("Keystore operation failed")
+            },
+            models = models,
+            history = object : HistoryRepository by history {
+                override suspend fun clear() = throw IOException("No space left on device")
+            },
+            testApiKey = TestApiKeyUseCase(keys, models),
+            loadModels = RefreshModelsUseCase(keys, models),
+        )
+        observe(vm)
+        advanceUntilIdle()
+
+        vm.clearHistory()
+        assertEquals(SettingsFeedback.SaveFailed, vm.feedback.first())
+        vm.removeKey(Provider.GEMINI)
+        assertEquals(SettingsFeedback.SaveFailed, vm.feedback.first())
+
+        assertEquals("AIza-saved", vm.card(Provider.GEMINI).keyDraft)
+        assertTrue(vm.card(Provider.GEMINI).hasKey)
     }
 
     @Test

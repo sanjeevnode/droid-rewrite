@@ -1,5 +1,6 @@
 package com.sanjeevnode.droid_rewrite.presentation.onboarding
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
@@ -102,12 +103,17 @@ internal fun OnboardingScreen(
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val currentOnFinished by rememberUpdatedState(onFinished)
+    val saveFailedText = stringResource(R.string.onboarding_write_failed)
     LaunchedEffect(viewModel, haptics) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 OnboardingEffect.KeyAccepted, OnboardingEffect.Succeeded -> haptics.confirm()
                 OnboardingEffect.KeyRejected -> haptics.reject()
                 OnboardingEffect.Finished -> currentOnFinished()
+                OnboardingEffect.SaveFailed -> {
+                    haptics.reject()
+                    Toast.makeText(context, saveFailedText, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }

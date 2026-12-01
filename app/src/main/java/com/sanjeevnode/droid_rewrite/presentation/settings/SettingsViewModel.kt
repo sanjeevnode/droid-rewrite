@@ -13,6 +13,7 @@ import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.text.ModelSuggester
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
+import com.sanjeevnode.droid_rewrite.presentation.main.launchWrite
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
@@ -46,11 +47,11 @@ class SettingsViewModel(
     private val keys = MutableStateFlow(Provider.entries.associateWith { KeyLocal() })
     private val modelLoads = MutableStateFlow(Provider.entries.associateWith { ModelLoad() })
     private val expanded = MutableStateFlow(emptySet<Provider>())
-    private val feedback = Channel<KeyFeedback>(Channel.BUFFERED)
+    private val feedbackChannel = Channel<SettingsFeedback>(Channel.BUFFERED)
     private val keyTestJobs = mutableMapOf<Provider, Job>()
 
-    /** Key test outcomes, for haptics. */
-    val keyFeedback: Flow<KeyFeedback> = feedback.receiveAsFlow()
+    /** Key test outcomes and failed saves, for haptics and messages. */
+    val feedback: Flow<SettingsFeedback> = feedbackChannel.receiveAsFlow()
 
     private val cachedModels: Flow<Map<Provider, List<String>>> =
         combine(Provider.entries.map { provider -> models.cachedModels(provider).map { provider to it } }) { it.toMap() }
@@ -91,9 +92,14 @@ class SettingsViewModel(
 
     fun toggleExpanded(provider: Provider) = expanded.update { if (provider in it) it - provider else it + provider }
 
-    /** The user typed or pasted into the key field. The saved key is replaced only once the new one passes a test. */
-    fun onKeyChange(provider: Provider, value: String) =
+    /**
+     * The user typed or pasted into the key field. The saved key is replaced only once the new one passes a test;
+     * a test of the previous text still running is stopped, so a key the user has since changed is never saved.
+     */
+    fun onKeyChange(provider: Provider, value: String) {
+        keyTestJobs.remove(provider)?.cancel()
         updateKey(provider) { it.copy(draft = value, edited = true, test = KeyTestState.Idle) }
+    }
 
     /** Pastes [clipboard] (trimmed) into the key field; nothing happens when the clipboard has no text. */
     fun pasteKey(provider: Provider, clipboard: String?) {
@@ -106,6 +112,8 @@ class SettingsViewModel(
         val current = keys.value.getValue(provider)
         if (current.test == KeyTestState.Testing) return
         val candidate = current.draft
+        // Only the newest candidate may be saved: an older test that is somehow still running stops first.
+        keyTestJobs.remove(provider)?.cancel()
         updateKey(provider) { it.copy(test = KeyTestState.Testing) }
         keyTestJobs[provider] = viewModelScope.launch {
             val result = runKeyTest { testApiKey(provider, candidate) }
@@ -121,10 +129,10 @@ class SettingsViewModel(
             if (result is KeyTestState.Valid) {
                 // The new list is cached: clear an old loading error, but leave a refresh that is still running alone.
                 modelLoads.update { it + (provider to it.getValue(provider).copy(error = null)) }
+                feedbackChannel.trySend(SettingsFeedback.Accepted)
                 useIfActiveHasNoKey(provider)
-                feedback.trySend(KeyFeedback.Accepted)
             } else {
-                feedback.trySend(KeyFeedback.Rejected)
+                feedbackChannel.trySend(SettingsFeedback.Rejected)
             }
         }
     }
@@ -134,8 +142,14 @@ class SettingsViewModel(
      * the next rewrite would fail with "Add your key" right after the user added one.
      */
     private suspend fun useIfActiveHasNoKey(provider: Provider) {
-        val withKeys = apiKeys.configuredProviders.first()
-        settings.update { current -> if (current.activeProvider in withKeys) current else current.copy(activeProvider = provider) }
+        try {
+            val withKeys = apiKeys.configuredProviders.first()
+            settings.update { current -> if (current.activeProvider in withKeys) current else current.copy(activeProvider = provider) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            feedbackChannel.send(SettingsFeedback.SaveFailed)
+        }
     }
 
     /**
@@ -144,7 +158,7 @@ class SettingsViewModel(
      */
     fun removeKey(provider: Provider) {
         val runningTest = keyTestJobs.remove(provider)
-        viewModelScope.launch {
+        write {
             runningTest?.cancelAndJoin()
             apiKeys.setKey(provider, null)
             updateKey(provider) { KeyLocal() }
@@ -195,12 +209,15 @@ class SettingsViewModel(
     fun setMatchWallpaperColors(enabled: Boolean) = updateSettings { it.copy(matchWallpaperColors = enabled) }
 
     fun clearHistory() {
-        viewModelScope.launch { history.clear() }
+        write { history.clear() }
     }
 
     private fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        viewModelScope.launch { settings.update(transform) }
+        write { settings.update(transform) }
     }
+
+    /** Runs a write to the stores; if it fails (a full disk, a Keystore error) the screen says so instead of crashing. */
+    private fun write(block: suspend () -> Unit) = launchWrite(onFailure = { feedbackChannel.send(SettingsFeedback.SaveFailed) }, block = block)
 
     private fun updateKey(provider: Provider, transform: (KeyLocal) -> KeyLocal) =
         keys.update { it + (provider to transform(it.getValue(provider))) }

@@ -1,6 +1,7 @@
 package com.sanjeevnode.droid_rewrite.presentation.settings
 
 import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,11 +77,16 @@ internal fun SettingsScreen(
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val currentOpenAbout by rememberUpdatedState(onOpenAbout)
+    val saveFailedText = stringResource(R.string.settings_write_failed)
     LaunchedEffect(viewModel, haptics) {
-        viewModel.keyFeedback.collect { feedback ->
+        viewModel.feedback.collect { feedback ->
             when (feedback) {
-                KeyFeedback.Accepted -> haptics.confirm()
-                KeyFeedback.Rejected -> haptics.reject()
+                SettingsFeedback.Accepted -> haptics.confirm()
+                SettingsFeedback.Rejected -> haptics.reject()
+                SettingsFeedback.SaveFailed -> {
+                    haptics.reject()
+                    Toast.makeText(context, saveFailedText, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }

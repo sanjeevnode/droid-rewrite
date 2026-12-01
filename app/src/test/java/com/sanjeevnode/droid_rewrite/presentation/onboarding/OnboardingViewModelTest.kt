@@ -7,16 +7,21 @@ import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
+import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
+import com.sanjeevnode.droid_rewrite.presentation.settings.FailingSettingsRepository
 import com.sanjeevnode.droid_rewrite.presentation.settings.Failure
 import com.sanjeevnode.droid_rewrite.presentation.settings.KeyTestState
 import com.sanjeevnode.droid_rewrite.presentation.settings.MainDispatcherRule
+import com.sanjeevnode.droid_rewrite.presentation.settings.PerCallGatedModelRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -36,15 +41,76 @@ class OnboardingViewModelTest {
     private val keys = FakeApiKeyRepository()
     private val models = FakeModelRepository(remote = mapOf(Provider.ANTHROPIC to claudeModels))
 
-    private fun viewModel() = OnboardingViewModel(
+    private fun viewModel(
+        settings: SettingsRepository = this.settings,
+        modelRepository: ModelRepository = models,
+    ) = OnboardingViewModel(
         settings = settings,
-        testApiKey = TestApiKeyUseCase(keys, models),
-        models = models,
-        refreshModelsUseCase = RefreshModelsUseCase(keys, models),
+        testApiKey = TestApiKeyUseCase(keys, modelRepository),
+        models = modelRepository,
+        refreshModelsUseCase = RefreshModelsUseCase(keys, modelRepository),
         apiKeys = keys,
-        observeActiveSetup = ObserveActiveSetupUseCase(settings, FakePersonalityRepository(), keys, models),
+        observeActiveSetup = ObserveActiveSetupUseCase(settings, FakePersonalityRepository(), keys, modelRepository),
         sampleText = SAMPLE,
     )
+
+    private fun TestScope.effectsOf(vm: OnboardingViewModel): List<OnboardingEffect> {
+        val effects = mutableListOf<OnboardingEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.effects.toList(effects) }
+        return effects
+    }
+
+    @Test
+    fun aFinishThatCannotBeSavedSaysSoAndCanBeTriedAgain() = runTest {
+        val failing = FailingSettingsRepository(settings)
+        val vm = viewModel(settings = failing)
+        val effects = effectsOf(vm)
+
+        vm.finish()
+        assertEquals(listOf(OnboardingEffect.SaveFailed), effects)
+        assertFalse(settings.current.onboardingCompleted)
+
+        failing.failWrites = false
+        vm.finish()
+        assertEquals(listOf(OnboardingEffect.SaveFailed, OnboardingEffect.Finished), effects)
+        assertTrue(settings.current.onboardingCompleted)
+    }
+
+    @Test
+    fun aModelChoiceOrAProviderSwitchThatCannotBeSavedSaysSo() = runTest {
+        val failing = FailingSettingsRepository(settings)
+        val vm = viewModel(settings = failing)
+        val effects = effectsOf(vm)
+        vm.selectProvider(Provider.ANTHROPIC)
+        vm.onKeyChange("sk-ant-key")
+
+        vm.testKey()
+        vm.selectModel("claude-sonnet-5-5")
+
+        assertEquals(
+            listOf(OnboardingEffect.KeyAccepted, OnboardingEffect.SaveFailed, OnboardingEffect.SaveFailed),
+            effects,
+        )
+        assertEquals("sk-ant-key", keys.savedKey(Provider.ANTHROPIC))
+        assertTrue(settings.current.selectedModels.isEmpty())
+    }
+
+    @Test
+    fun anOlderKeyTestThatFinishesLastNeverOverwritesTheNewerKey() = runTest {
+        val gated = PerCallGatedModelRepository(models)
+        val vm = viewModel(modelRepository = gated)
+        vm.selectProvider(Provider.ANTHROPIC)
+        vm.onKeyChange("sk-ant-first")
+        vm.testKey()
+        vm.onKeyChange("sk-ant-second")
+        vm.testKey()
+
+        gated.open(1)
+        gated.open(0)
+
+        assertEquals("sk-ant-second", keys.savedKey(Provider.ANTHROPIC))
+        assertEquals(listOf(Provider.ANTHROPIC to "sk-ant-second"), keys.saves)
+    }
 
     @Test
     fun startsWithTheSampleAndTheActiveProvider() = runTest {

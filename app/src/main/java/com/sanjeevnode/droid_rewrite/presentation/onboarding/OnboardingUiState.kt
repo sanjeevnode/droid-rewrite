@@ -90,7 +90,7 @@ sealed interface TryItBlocker {
     data class NoModel(override val provider: Provider) : TryItBlocker
 }
 
-/** One-off outcomes: haptics and leaving onboarding. */
+/** One-off outcomes: haptics, a failed save and leaving onboarding. */
 enum class OnboardingEffect {
     /** A key test passed: CONFIRM haptic. */
     KeyAccepted,
@@ -103,6 +103,9 @@ enum class OnboardingEffect {
 
     /** Onboarding is marked as completed: leave the screen. */
     Finished,
+
+    /** A choice could not be saved (a full disk, a Keystore error): REJECT haptic and "Couldn't save". */
+    SaveFailed,
 }
 
 /** Everything onboarding can ask for. Every action does nothing by default, which previews and tests use. */

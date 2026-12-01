@@ -2,6 +2,7 @@
 <!-- Strings of the Settings screen (presentation/settings). The key and model error lines are shared with onboarding. -->
 <resources>
     <string name="settings_title">Settings</string>
+    <string name="settings_write_failed">Couldn\'t save that change. Try again.</string>
     <string name="settings_section_providers">Providers</string>
     <string name="settings_section_behavior">Behavior</string>
     <string name="settings_section_appearance">Appearance</string>

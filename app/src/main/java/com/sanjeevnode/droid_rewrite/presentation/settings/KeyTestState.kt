@@ -23,11 +23,14 @@ sealed interface KeyTestState {
 @Immutable
 data class Failure(val cause: RewriteError?)
 
-/** One-off outcomes the screen answers with haptics. */
-enum class KeyFeedback {
+/** One-off outcomes the screen answers with haptics (and, for [SaveFailed], a message). */
+enum class SettingsFeedback {
     /** A key test passed: CONFIRM haptic. */
     Accepted,
 
     /** A key test failed: REJECT haptic. */
     Rejected,
+
+    /** A change could not be saved (a full disk, a Keystore error): REJECT haptic and "Couldn't save". */
+    SaveFailed,
 }
