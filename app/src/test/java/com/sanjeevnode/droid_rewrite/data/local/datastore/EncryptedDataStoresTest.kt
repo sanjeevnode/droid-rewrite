@@ -1,0 +1,141 @@
+package com.sanjeevnode.droid_rewrite.data.local.datastore
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.sanjeevnode.droid_rewrite.data.local.containsUtf8
+import com.sanjeevnode.droid_rewrite.data.local.model.ApiKeys
+import com.sanjeevnode.droid_rewrite.data.local.softwareCipher
+import com.sanjeevnode.droid_rewrite.data.local.softwareKey
+import com.sanjeevnode.droid_rewrite.data.local.testStores
+import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
+import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
+import com.sanjeevnode.droid_rewrite.domain.model.HistoryEntry
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.ThemeMode
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+class EncryptedDataStoresTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val changedSettings = AppSettings(activeProvider = Provider.ANTHROPIC, themeMode = ThemeMode.DARK, timeoutSeconds = 60)
+
+    /** Copies every store file to a fresh directory, as a second process (or a restore) would see them. */
+    private fun copyOfStoreFiles(from: File): File {
+        val to = tmp.newFolder()
+        from.listFiles().orEmpty().filter { it.name.endsWith(LocalStore.FILE_SUFFIX) }.forEach { it.copyTo(File(to, it.name)) }
+        return to
+    }
+
+    @Test
+    fun everyStoreHasItsOwnEncFile() {
+        val names = LocalStore.entries.map { it.fileName }
+        assertEquals(names.size, names.toSet().size)
+        assertTrue(names.all { it.endsWith(".enc") })
+        assertEquals(
+            listOf("settings.enc", "keys.enc", "personalities.enc", "history.enc", "models.enc", "quirks.enc"),
+            names,
+        )
+    }
+
+    @Test
+    fun contextStoresLiveInFilesDirDatastore() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val stores = EncryptedDataStores.create(context, softwareCipher(), backgroundScope)
+        stores.settings.updateData { changedSettings }
+        stores.apiKeys.updateData { ApiKeys(mapOf(Provider.OPENAI to "sk-SECRET")) }
+        val directory = File(context.filesDir, "datastore")
+        assertTrue(File(directory, "settings.enc").isFile)
+        assertTrue(File(directory, "keys.enc").isFile)
+    }
+
+    @Test
+    fun freshStoresReadDefaults() = runTest {
+        val stores = testStores(tmp.newFolder())
+        assertEquals(AppSettings(), stores.settings.data.first())
+        assertEquals(ApiKeys(), stores.apiKeys.data.first())
+        assertEquals(DefaultPersonalities.initial, stores.personalities.data.first())
+        assertEquals(emptyList<HistoryEntry>(), stores.history.data.first())
+        assertTrue(stores.modelCache.data.first().byProvider.isEmpty())
+        assertTrue(stores.modelQuirks.data.first().rejectsThinkingBudget.isEmpty())
+    }
+
+    @Test
+    fun valuesPersistAndFilesHoldNoPlaintext() = runTest {
+        val key = softwareKey()
+        val directory = tmp.newFolder()
+        val stores = testStores(directory, softwareCipher(key))
+        stores.settings.updateData { changedSettings }
+        stores.apiKeys.updateData { ApiKeys(mapOf(Provider.GEMINI to "AIza-SECRET-key")) }
+        stores.history.updateData {
+            listOf(HistoryEntry("h1", "my private draft", "my private result", "Shorter", "content_cut", Provider.GEMINI, "gemini-model-x", 1L))
+        }
+
+        val reopened = testStores(copyOfStoreFiles(directory), softwareCipher(key))
+        assertEquals(changedSettings, reopened.settings.data.first())
+        assertEquals("AIza-SECRET-key", reopened.apiKeys.data.first().byProvider[Provider.GEMINI])
+        assertEquals("my private draft", reopened.history.data.first().single().original)
+
+        directory.listFiles().orEmpty().forEach { file ->
+            val bytes = file.readBytes()
+            assertFalse(file.name, bytes.containsUtf8("SECRET"))
+            assertFalse(file.name, bytes.containsUtf8("private"))
+            assertFalse(file.name, bytes.containsUtf8("ANTHROPIC"))
+        }
+    }
+
+    @Test
+    fun anotherKeyResetsEachStoreToDefaultsInsteadOfCrashing() = runTest {
+        val directory = tmp.newFolder()
+        val original = testStores(directory, softwareCipher())
+        original.settings.updateData { changedSettings }
+        original.apiKeys.updateData { ApiKeys(mapOf(Provider.OPENAI to "sk-SECRET")) }
+        original.personalities.updateData { listOf(DefaultPersonalities.plainEnglish) }
+
+        val resets = mutableListOf<LocalStore>()
+        val lostKey = testStores(copyOfStoreFiles(directory), softwareCipher()) { resets += it }
+        assertEquals(AppSettings(), lostKey.settings.data.first())
+        assertEquals(ApiKeys(), lostKey.apiKeys.data.first())
+        assertEquals(DefaultPersonalities.initial, lostKey.personalities.data.first())
+        assertEquals(setOf(LocalStore.SETTINGS, LocalStore.API_KEYS, LocalStore.PERSONALITIES), resets.toSet())
+
+        lostKey.settings.updateData { it.copy(onboardingCompleted = true) }
+        assertTrue(lostKey.settings.data.first().onboardingCompleted)
+    }
+
+    @Test
+    fun garbageFileResetsToDefault() = runTest {
+        val directory = tmp.newFolder()
+        File(directory, LocalStore.SETTINGS.fileName).writeBytes(ByteArray(100) { (it * 7).toByte() })
+        val resets = mutableListOf<LocalStore>()
+        val stores = testStores(directory) { resets += it }
+        assertEquals(AppSettings(), stores.settings.data.first())
+        assertEquals(listOf(LocalStore.SETTINGS), resets)
+    }
+
+    @Test
+    fun aFileCopiedOverAnotherStoreIsRejected() = runTest {
+        val directory = tmp.newFolder()
+        val key = softwareKey()
+        val stores = testStores(directory, softwareCipher(key))
+        stores.history.updateData { emptyList() }
+        stores.apiKeys.updateData { ApiKeys(mapOf(Provider.OPENAI to "sk-SECRET")) }
+
+        val swapped = tmp.newFolder()
+        File(directory, LocalStore.API_KEYS.fileName).copyTo(File(swapped, LocalStore.HISTORY.fileName))
+        val resets = mutableListOf<LocalStore>()
+        val reopened = testStores(swapped, softwareCipher(key)) { resets += it }
+        assertEquals(emptyList<HistoryEntry>(), reopened.history.data.first())
+        assertEquals(listOf(LocalStore.HISTORY), resets)
+    }
+}
