@@ -3,7 +3,6 @@ package com.sanjeevnode.droid_rewrite.presentation.rewrite
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -45,6 +45,7 @@ internal object RewriteSheetTags {
     const val PRIMARY_ACTION = "rewrite.primaryAction"
     const val STATUS = "rewrite.status"
     const val MODEL_ID = "rewrite.modelId"
+    const val SWITCHER = "rewrite.switcher"
 }
 
 /**
@@ -125,8 +126,8 @@ private fun ErrorContent(copy: ErrorCopy, events: RewriteSheetEvents) {
 
 /**
  * The sheet's title row: the gold sparkle, [title], and, when [personality] is given, the switcher chip at the
- * end that opens the personality row ([onSwitch]). With [announce], TalkBack reads the title when it changes
- * ("Rewriting" to "Rewritten").
+ * end that opens the personality row ([onSwitch]); the chip moves below the title when both do not fit. With
+ * [announce], TalkBack reads the title when it changes ("Rewriting" to "Rewritten").
  */
 @Composable
 internal fun SheetHeader(
@@ -135,35 +136,45 @@ internal fun SheetHeader(
     onSwitch: (() -> Unit)? = null,
     announce: Boolean = false,
 ) {
-    Row(
+    EndWrappingRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = SheetSidePadding)
             .padding(bottom = RewriteDimens.space8)
             .heightIn(min = RewriteDimens.touch),
-        horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space8),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_auto_awesome),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.tertiary,
-            modifier = Modifier.size(RewriteDimens.icon),
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics {
-                heading()
-                if (announce) liveRegion = LiveRegionMode.Polite
-            },
-        )
-        if (personality != null && onSwitch != null) {
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                SwitcherChip(iconKey = personality.icon, label = personality.name, onClick = onSwitch)
+        spacing = RewriteDimens.space8,
+        start = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_auto_awesome),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(RewriteDimens.icon),
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics {
+                        heading()
+                        if (announce) liveRegion = LiveRegionMode.Polite
+                    },
+                )
             }
-        }
-    }
+        },
+        end = {
+            if (personality != null && onSwitch != null) {
+                SwitcherChip(
+                    iconKey = personality.icon,
+                    label = personality.name,
+                    onClick = onSwitch,
+                    modifier = Modifier.testTag(RewriteSheetTags.SWITCHER),
+                )
+            }
+        },
+    )
 }
 
 /** Personalities as a horizontally scrolling chip row that runs to the sheet's edges. */

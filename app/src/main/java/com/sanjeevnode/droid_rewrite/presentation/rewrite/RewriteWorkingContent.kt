@@ -236,45 +236,48 @@ private fun LoadingStatus(state: RewriteUiState.Loading) {
     }
 }
 
-/** Result | Compare (once the text is complete) and the model id, end-aligned on one line. */
+/**
+ * Result | Compare (once the text is complete) and the model id, end-aligned; the model id moves to its own line
+ * when it does not fit next to the toggle, so it is cut short only when it is wider than the sheet.
+ */
 @Composable
 private fun ResultMeta(state: RewriteUiState.Result, onToggleCompare: () -> Unit) {
     val modelLabel = stringResource(R.string.rewrite_model_description, state.modelId)
     val haptics = rememberHaptics()
-    Row(
+    EndWrappingRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = RewriteDimens.touch)
             .padding(horizontal = SheetSidePadding, vertical = RewriteDimens.space8),
-        horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space16),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (!state.streaming) {
-            RewriteSegmentedToggle(
-                options = listOf(stringResource(R.string.rewrite_view_result), stringResource(R.string.rewrite_view_compare)),
-                selectedIndex = if (state.compare) 1 else 0,
-                onSelect = { index ->
-                    if ((index == 1) != state.compare) {
-                        haptics.tick()
-                        onToggleCompare()
-                    }
-                },
-                modifier = Modifier.width(IntrinsicSize.Max),
+        start = {
+            if (!state.streaming) {
+                RewriteSegmentedToggle(
+                    options = listOf(stringResource(R.string.rewrite_view_result), stringResource(R.string.rewrite_view_compare)),
+                    selectedIndex = if (state.compare) 1 else 0,
+                    onSelect = { index ->
+                        if ((index == 1) != state.compare) {
+                            haptics.tick()
+                            onToggleCompare()
+                        }
+                    },
+                    modifier = Modifier.width(IntrinsicSize.Max),
+                )
+            }
+        },
+        end = {
+            Text(
+                text = state.modelId,
+                style = RewriteTextStyles.modelId,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier
+                    .testTag(RewriteSheetTags.MODEL_ID)
+                    .semantics { contentDescription = modelLabel },
             )
-        }
-        Text(
-            text = state.modelId,
-            style = RewriteTextStyles.modelId,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier
-                .weight(1f)
-                .testTag(RewriteSheetTags.MODEL_ID)
-                .semantics { contentDescription = modelLabel },
-        )
-    }
+        },
+    )
 }
 
 /** Why a read-only selection offers Copy instead of Replace. */
