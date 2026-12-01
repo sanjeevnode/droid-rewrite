@@ -20,15 +20,41 @@ class DefaultModelSelectorTest {
     }
 
     @Test
-    fun geminiPrefersNewestStableFlash() = assertChoice(
+    fun geminiPrefersStableProOfTheNewestGeneration() = assertChoice(
         Provider.GEMINI,
-        "gemini-3.5-flash",
+        "gemini-3.5-pro",
         listOf(
             "gemini-2.0-flash", "gemini-2.0-flash-001", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro",
             "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-pro", "gemini-4-flash-preview", "gemini-4-flash-lite-preview",
             "gemini-flash-latest", "gemini-flash-lite-latest", "gemma-3-27b-it",
         ),
     )
+
+    @Test
+    fun geminiPrefersNewerGenerationFlashOverOlderPro() {
+        // gemini-2.5-pro is listed but no longer available to new users; a current Flash must win.
+        assertChoice(Provider.GEMINI, "gemini-3.7-flash", listOf("gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.7-flash"))
+    }
+
+    @Test
+    fun geminiNeverDefaultsToAPreviewWhenAStableModelExists() {
+        assertChoice(
+            Provider.GEMINI,
+            "gemini-3.8-flash",
+            listOf("gemini-3.1-pro-preview", "gemini-3.8-flash", "gemini-4-pro-preview", "gemini-pro-latest", "gemini-flash-latest"),
+        )
+    }
+
+    @Test
+    fun geminiPrefersProOverFlashOfTheSameGeneration() {
+        assertChoice(Provider.GEMINI, "gemini-4-pro", listOf("gemini-4.2-flash", "gemini-4-pro", "gemini-4.2-flash-lite"))
+        assertChoice(Provider.GEMINI, "gemini-4-pro-002", listOf("gemini-4-pro-001", "gemini-4-pro-002", "gemini-4.1-flash"))
+    }
+
+    @Test
+    fun geminiUsesTheProAliasBeforePreviews() {
+        assertChoice(Provider.GEMINI, "gemini-pro-latest", listOf("gemini-pro-latest", "gemini-flash-latest", "gemini-4-pro-preview"))
+    }
 
     @Test
     fun geminiComparesVersionsAsNumbers() {
@@ -48,7 +74,7 @@ class DefaultModelSelectorTest {
         assertChoice(
             Provider.GEMINI,
             "gemini-3-flash-preview",
-            listOf("gemini-2.5-pro", "gemini-3-flash-preview", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash-exp"),
+            listOf("gemini-3-flash-preview", "gemini-2.5-flash-lite", "gemini-2.0-flash-exp"),
         )
         assertChoice(
             Provider.GEMINI,
@@ -61,12 +87,12 @@ class DefaultModelSelectorTest {
     fun geminiUsesLatestAliasBeforeLite() = assertChoice(
         Provider.GEMINI,
         "gemini-flash-latest",
-        listOf("gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-pro"),
+        listOf("gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3-flash-preview"),
     )
 
     @Test
     fun geminiUsesLiteOnlyWithoutFullFlash() {
-        assertChoice(Provider.GEMINI, "gemini-2.5-flash-lite", listOf("gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-pro"))
+        assertChoice(Provider.GEMINI, "gemini-2.5-flash-lite", listOf("gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemma-3-27b-it"))
         assertChoice(Provider.GEMINI, "gemini-flash-lite-latest", listOf("gemini-3-flash-lite-preview", "gemini-flash-lite-latest"))
         assertChoice(Provider.GEMINI, "gemini-3-flash-lite-preview", listOf("gemini-3-flash-lite-preview", "gemma-3-27b-it"))
     }
@@ -80,18 +106,29 @@ class DefaultModelSelectorTest {
 
     @Test
     fun geminiFallsBackToFirstListedModel() {
-        assertEquals("gemini-2.5-pro", DefaultModelSelector.choose(Provider.GEMINI, listOf("gemini-2.5-pro", "gemma-3-27b-it")))
+        assertEquals("gemma-3-12b-it", DefaultModelSelector.choose(Provider.GEMINI, listOf("gemma-3-12b-it", "gemma-3-27b-it")))
     }
 
     @Test
-    fun openAiPrefersNewestMainModel() = assertChoice(
+    fun openAiPrefersTheFlagshipOfTheNewestGeneration() = assertChoice(
         Provider.OPENAI,
-        "gpt-6.2",
+        "gpt-6.2-astra",
         listOf(
             "gpt-4o", "gpt-4o-mini", "gpt-4.1", "gpt-4.1-nano", "gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-5-chat-latest",
             "gpt-6.2", "gpt-6.2-2026-09-01", "gpt-6.2-mini", "gpt-6.2-astra", "gpt-7-mini", "o3", "o4-mini",
         ),
     )
+
+    @Test
+    fun openAiRanksAstraThenPlainThenSolTerraLuna() {
+        assertChoice(Provider.OPENAI, "gpt-6.2-astra", listOf("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-luna", "gpt-6.2-mini"))
+        assertChoice(Provider.OPENAI, "gpt-6.2", listOf("gpt-6.2-sol", "gpt-6.2", "gpt-6.2-terra"))
+        assertChoice(Provider.OPENAI, "gpt-6.2-sol", listOf("gpt-6.2-sol", "gpt-6.2-terra", "gpt-6-luna"))
+        // A newer generation's cheaper model beats an older generation's flagship.
+        assertChoice(Provider.OPENAI, "gpt-7-sol", listOf("gpt-6.2-astra", "gpt-7-sol"))
+        // Within a generation the flagship of an older minor version still beats a cheaper newer one.
+        assertChoice(Provider.OPENAI, "gpt-6-astra", listOf("gpt-6-astra", "gpt-6.2-sol"))
+    }
 
     @Test
     fun openAiComparesVersionsAsNumbers() {
@@ -129,15 +166,28 @@ class DefaultModelSelectorTest {
     }
 
     @Test
-    fun anthropicPrefersNewestSonnet() = assertChoice(
+    fun anthropicPrefersTheStrongestFamilyOfTheNewestGeneration() = assertChoice(
         Provider.ANTHROPIC,
-        "claude-sonnet-5-5",
+        "claude-opus-5",
         listOf(
             "claude-3-5-haiku-20241022", "claude-3-7-sonnet-20250219", "claude-haiku-4-5", "claude-opus-4-1-20250805",
             "claude-opus-5", "claude-sonnet-4-20250514", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929", "claude-sonnet-5-5",
             "claude-sonnet-5-5-20260601",
         ),
     )
+
+    @Test
+    fun anthropicRanksFableThenOpusThenSonnetThenHaiku() {
+        assertChoice(Provider.ANTHROPIC, "claude-fable-5-2", listOf("claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5", "claude-haiku-5-5"))
+        assertChoice(Provider.ANTHROPIC, "claude-opus-5-5", listOf("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"))
+        assertChoice(Provider.ANTHROPIC, "claude-sonnet-5-5", listOf("claude-sonnet-5-5", "claude-haiku-5-5"))
+    }
+
+    @Test
+    fun anthropicPrefersANewerGenerationOverAnOlderStrongerFamily() {
+        assertChoice(Provider.ANTHROPIC, "claude-sonnet-5-5", listOf("claude-opus-4-1-20250805", "claude-sonnet-5-5"))
+        assertChoice(Provider.ANTHROPIC, "claude-opus-4-1", listOf("claude-3-opus-20240229", "claude-opus-4-1", "claude-3-7-sonnet-20250219"))
+    }
 
     @Test
     fun anthropicComparesBothNamingSchemes() {
@@ -160,8 +210,8 @@ class DefaultModelSelectorTest {
     @Test
     fun anthropicFallsBackToFirstListedModel() {
         assertEquals(
-            "claude-3-haiku-20240307",
-            DefaultModelSelector.choose(Provider.ANTHROPIC, listOf("claude-3-haiku-20240307", "claude-opus-4-1")),
+            "claude-instant-1.2",
+            DefaultModelSelector.choose(Provider.ANTHROPIC, listOf("claude-instant-1.2", "claude-2.1")),
         )
     }
 

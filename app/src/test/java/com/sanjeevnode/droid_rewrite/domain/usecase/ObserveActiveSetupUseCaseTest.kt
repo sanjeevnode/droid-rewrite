@@ -57,8 +57,8 @@ class ObserveActiveSetupUseCaseTest {
 
         val setup = observe().first()
 
-        assertEquals("gemini-3.5-flash", setup.model)
-        assertEquals("Gemini 3.5 Flash", setup.modelDisplayName)
+        assertEquals("gemini-3.5-pro", setup.model)
+        assertEquals("Gemini 3.5 Pro", setup.modelDisplayName)
     }
 
     @Test

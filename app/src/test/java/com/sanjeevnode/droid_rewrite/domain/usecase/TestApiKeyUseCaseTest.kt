@@ -14,7 +14,7 @@ import org.junit.Test
 
 class TestApiKeyUseCaseTest {
 
-    private val claudeModels = listOf("claude-3-5-haiku-20241022", "claude-opus-4-1", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929")
+    private val claudeModels = listOf("claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-sonnet-4-5-20250929")
 
     private val settings = FakeSettingsRepository()
     private val keys = FakeApiKeyRepository()
@@ -25,7 +25,7 @@ class TestApiKeyUseCaseTest {
     fun workingKeyIsTrimmedSavedAndReturnsModelCount() = runTest {
         val count = testKey(Provider.ANTHROPIC, "  sk-ant-test \n")
 
-        assertEquals(4, count)
+        assertEquals(claudeModels.size, count)
         assertEquals(listOf(Provider.ANTHROPIC to "sk-ant-test"), models.refreshes)
         assertEquals("sk-ant-test", keys.savedKey(Provider.ANTHROPIC))
         assertEquals(claudeModels, models.cachedNow(Provider.ANTHROPIC))
@@ -35,16 +35,16 @@ class TestApiKeyUseCaseTest {
     fun workingKeySelectsDefaultModelWhenNoneIsSelected() = runTest {
         testKey(Provider.ANTHROPIC, "sk-ant-test")
 
-        assertEquals(mapOf(Provider.ANTHROPIC to "claude-sonnet-4-5"), settings.current.selectedModels)
+        assertEquals(mapOf(Provider.ANTHROPIC to "claude-fable-5-2"), settings.current.selectedModels)
     }
 
     @Test
     fun workingKeyKeepsSelectedModel() = runTest {
-        settings.update { it.copy(selectedModels = mapOf(Provider.ANTHROPIC to "claude-opus-4-1")) }
+        settings.update { it.copy(selectedModels = mapOf(Provider.ANTHROPIC to "claude-sonnet-5-5")) }
 
         testKey(Provider.ANTHROPIC, "sk-ant-test")
 
-        assertEquals(mapOf(Provider.ANTHROPIC to "claude-opus-4-1"), settings.current.selectedModels)
+        assertEquals(mapOf(Provider.ANTHROPIC to "claude-sonnet-5-5"), settings.current.selectedModels)
     }
 
     @Test

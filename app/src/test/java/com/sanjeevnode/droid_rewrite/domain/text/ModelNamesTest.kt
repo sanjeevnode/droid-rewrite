@@ -84,6 +84,13 @@ class ModelNamesTest {
     )
 
     @Test
+    fun currentFlagshipNames() {
+        assertNames(Provider.ANTHROPIC, listOf("claude-fable-5-2" to "Claude Fable 5.2", "claude-opus-5-5" to "Claude Opus 5.5"))
+        assertNames(Provider.OPENAI, listOf("gpt-6.2-astra" to "GPT-6.2 Astra", "gpt-6.2-sol" to "GPT-6.2 Sol"))
+        assertNames(Provider.GEMINI, listOf("gemini-3.8-flash" to "Gemini 3.8 Flash", "gemini-3.1-pro-preview" to "Gemini 3.1 Pro Preview"))
+    }
+
+    @Test
     fun unknownShapesFallBackToTheId() {
         assertNames(Provider.GEMINI, listOf("models/gemini-2.5-flash" to "models/gemini-2.5-flash", "learnlm-2.0" to "learnlm-2.0", "" to ""))
         assertNames(Provider.OPENAI, listOf("gpt-oss-120b" to "gpt-oss-120b", "davinci-002" to "davinci-002", "GPT-5" to "GPT-5"))
