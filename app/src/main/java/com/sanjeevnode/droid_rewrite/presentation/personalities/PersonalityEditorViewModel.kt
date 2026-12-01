@@ -1,6 +1,7 @@
 package com.sanjeevnode.droid_rewrite.presentation.personalities
 
 import androidx.compose.runtime.Stable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
@@ -53,6 +54,8 @@ data class PersonalityEditorUiState(
     val modelLoadError: ModelLoadFailure? = null,
     val test: SampleTest = SampleTest.Idle,
     val saving: Boolean = false,
+    /** True when the last save or reset could not be written; cleared by the next edit or attempt. */
+    val writeFailed: Boolean = false,
 ) {
     val hasChanges: Boolean get() = !loading && draft != baseline
     val canSave: Boolean get() = !loading && !saving && draft.isValid
@@ -75,6 +78,9 @@ sealed interface EditorEffect {
 
     /** "Test on sample" finished, with a result ([success]) or an error. */
     data class TestFinished(val success: Boolean) : EditorEffect
+
+    /** Saving or resetting failed; the draft is kept and [PersonalityEditorUiState.writeFailed] explains. */
+    data object WriteFailed : EditorEffect
 }
 
 /** What the editor screen can ask for. [PersonalityEditorViewModel] implements it. */
@@ -99,6 +105,7 @@ interface PersonalityEditorActions {
  * Edits one personality ([personalityId]), or a new one when it is null or no longer exists. Nothing is
  * written until [save]; the built-in personality can also be [resetToDefault]. "Test on sample" uses
  * [RewriteTextUseCase.withDraft], so it runs the unsaved prompt and overrides and never touches history.
+ * The unsaved draft is kept in [savedState], so it survives the process being stopped in the background.
  */
 class PersonalityEditorViewModel(
     private val personalityId: String?,
@@ -106,8 +113,11 @@ class PersonalityEditorViewModel(
     models: ModelRepository,
     private val refreshModelsUseCase: RefreshModelsUseCase,
     private val rewriteText: RewriteTextUseCase,
+    savedState: SavedStateHandle = SavedStateHandle(),
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel(), PersonalityEditorActions {
+
+    private val savedDraft = SavedEditorDraft(savedState)
 
     private val state = MutableStateFlow(PersonalityEditorUiState())
     val uiState: StateFlow<PersonalityEditorUiState> = state.asStateFlow()
@@ -124,9 +134,10 @@ class PersonalityEditorViewModel(
         viewModelScope.launch {
             val existing = personalityId?.let { personalities.get(it) }
             original = existing
-            val draft = existing?.let(EditorDraft::from) ?: EditorDraft()
+            val baseline = existing?.let(EditorDraft::from) ?: EditorDraft()
+            val draft = savedDraft.restore() ?: baseline
             state.update {
-                it.copy(loading = false, isNew = existing == null, builtIn = existing?.builtIn == true, draft = draft, baseline = draft)
+                it.copy(loading = false, isNew = existing == null, builtIn = existing?.builtIn == true, draft = draft, baseline = baseline)
             }
         }
         viewModelScope.launch {
@@ -211,30 +222,52 @@ class PersonalityEditorViewModel(
     override fun save() {
         val current = state.value
         if (!current.canSave) return
-        state.update { it.copy(saving = true) }
+        state.update { it.copy(saving = true, writeFailed = false) }
         val saved = current.draft.toPersonality(id = original?.id ?: newId(), builtIn = original?.builtIn == true)
         viewModelScope.launch {
-            personalities.upsert(saved)
+            if (!write { personalities.upsert(saved) }) {
+                state.update { it.copy(saving = false) }
+                return@launch
+            }
             original = saved
             val draft = EditorDraft.from(saved)
             state.update { it.copy(saving = false, isNew = false, draft = draft, baseline = draft) }
+            savedDraft.save(draft)
             effectChannel.send(EditorEffect.Close)
         }
     }
 
     override fun resetToDefault() {
         if (!state.value.builtIn) return
+        state.update { it.copy(writeFailed = false) }
         viewModelScope.launch {
-            personalities.resetBuiltIn()
+            if (!write { personalities.resetBuiltIn() }) return@launch
             val restored = personalities.get(DefaultPersonalities.PLAIN_ENGLISH_ID) ?: DefaultPersonalities.plainEnglish
             original = restored
             val draft = EditorDraft.from(restored)
             state.update { it.copy(draft = draft, baseline = draft) }
+            savedDraft.save(draft)
         }
     }
 
+    /**
+     * Runs a repository write. A failure (for example a full disk) keeps the editor open with the draft intact
+     * and reports it, instead of crashing and losing the edits.
+     */
+    private suspend fun write(block: suspend () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        state.update { it.copy(writeFailed = true) }
+        effectChannel.send(EditorEffect.WriteFailed)
+        false
+    }
+
     private fun editDraft(transform: (EditorDraft) -> EditorDraft) {
-        state.update { it.copy(draft = transform(it.draft)) }
+        state.update { it.copy(draft = transform(it.draft), writeFailed = false) }
+        savedDraft.save(state.value.draft)
     }
 
     private companion object {

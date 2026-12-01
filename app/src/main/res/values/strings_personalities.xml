@@ -48,6 +48,7 @@
     <string name="personalities_editor_reset_title">Reset to default?</string>
     <string name="personalities_editor_reset_body">The name, icon, prompt and model go back to the defaults.</string>
     <string name="personalities_editor_reset_confirm">Reset</string>
+    <string name="personalities_editor_write_failed">Couldn\'t save. Your edits are still here. Try again.</string>
     <string name="personalities_editor_discard_title">Discard changes?</string>
     <string name="personalities_editor_discard_body">Your edits to this personality will be lost.</string>
     <string name="personalities_editor_discard_confirm">Discard</string>

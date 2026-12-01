@@ -1,9 +1,9 @@
 package com.sanjeevnode.droid_rewrite.presentation.personalities
 
+import androidx.lifecycle.SavedStateHandle
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeHistoryRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
-import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeRewriteRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
@@ -28,18 +28,19 @@ class PersonalityEditorViewModelTest {
     @get:Rule val mainDispatcher = MainDispatcherRule()
 
     private val settings = FakeSettingsRepository(AppSettings(selectedModels = mapOf(Provider.GEMINI to "gemini-3.8-flash")))
-    private val personalities = FakePersonalityRepository()
+    private val personalities = FailingPersonalityRepository()
     private val keys = FakeApiKeyRepository()
     private val models = FakeModelRepository()
     private val rewrite = FakeRewriteRepository()
     private val history = FakeHistoryRepository()
 
-    private fun editor(id: String?) = PersonalityEditorViewModel(
+    private fun editor(id: String?, savedState: SavedStateHandle = SavedStateHandle()) = PersonalityEditorViewModel(
         personalityId = id,
         personalities = personalities,
         models = models,
         refreshModelsUseCase = RefreshModelsUseCase(keys, models),
         rewriteText = RewriteTextUseCase(settings, personalities, keys, rewrite, history),
+        savedState = savedState,
         newId = { "new-id" },
     )
 
@@ -78,6 +79,70 @@ class PersonalityEditorViewModelTest {
         val ids = personalities.personalities.value.map { it.id }
         assertEquals(DefaultPersonalities.initial.map { it.id }, ids)
         assertEquals("Much shorter", personalities.get("starter-shorter")?.name)
+    }
+
+    @Test
+    fun aFailedSaveKeepsTheEditorOpenWithTheDraft() = runTest {
+        val vm = editor("starter-shorter")
+        vm.setName("Much shorter")
+        personalities.failWrites = true
+
+        vm.save()
+
+        val state = vm.uiState.value
+        assertTrue(state.writeFailed)
+        assertFalse(state.saving)
+        assertTrue(state.canSave)
+        assertTrue(state.hasChanges)
+        assertEquals("Much shorter", state.draft.name)
+        assertEquals(EditorEffect.WriteFailed, vm.effects.first())
+        assertEquals("Shorter", personalities.get("starter-shorter")?.name)
+
+        vm.setName("Much shorter!")
+        assertFalse(vm.uiState.value.writeFailed)
+
+        personalities.failWrites = false
+        vm.save()
+        assertEquals(EditorEffect.Close, vm.effects.first())
+        assertEquals("Much shorter!", personalities.get("starter-shorter")?.name)
+    }
+
+    @Test
+    fun aFailedResetKeepsTheDraft() = runTest {
+        val vm = editor(DefaultPersonalities.PLAIN_ENGLISH_ID)
+        vm.setName("Mine")
+        personalities.failWrites = true
+
+        vm.resetToDefault()
+
+        assertTrue(vm.uiState.value.writeFailed)
+        assertEquals("Mine", vm.uiState.value.draft.name)
+        assertEquals(EditorEffect.WriteFailed, vm.effects.first())
+    }
+
+    @Test
+    fun theDraftSurvivesTheProcessBeingStopped() = runTest {
+        val savedState = SavedStateHandle()
+        val before = editor("starter-shorter", savedState)
+        before.setName("Tiny")
+        before.setPrompt("One line only.")
+        before.setProvider(Provider.ANTHROPIC)
+        before.setModel("claude-haiku-5-5")
+
+        // A new ViewModel over the same saved state is what Android builds after it restores the process.
+        val after = editor("starter-shorter", savedState)
+
+        val state = after.uiState.value
+        assertEquals(EditorDraft("Tiny", before.uiState.value.draft.icon, "One line only.", Provider.ANTHROPIC, "claude-haiku-5-5"), state.draft)
+        assertEquals(EditorDraft.from(DefaultPersonalities.starters[2]), state.baseline)
+        assertTrue(state.hasChanges)
+    }
+
+    @Test
+    fun aFreshEditorStartsFromTheSavedPersonality() = runTest {
+        val state = editor("starter-shorter", SavedStateHandle()).uiState.value
+        assertEquals(EditorDraft.from(DefaultPersonalities.starters[2]), state.draft)
+        assertFalse(state.hasChanges)
     }
 
     @Test

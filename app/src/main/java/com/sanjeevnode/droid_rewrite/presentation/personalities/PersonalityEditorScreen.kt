@@ -34,7 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,11 +44,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.ThemeMode
-import com.sanjeevnode.droid_rewrite.presentation.common.rewriteViewModel
+import com.sanjeevnode.droid_rewrite.presentation.common.appContainer
 import com.sanjeevnode.droid_rewrite.presentation.components.PromptField
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButton
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonVariant
@@ -67,15 +73,22 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
  */
 @Composable
 fun PersonalityEditorScreen(personalityId: String?, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val viewModel = rewriteViewModel(key = "editor:${personalityId.orEmpty()}") { c ->
-        PersonalityEditorViewModel(
-            personalityId = personalityId,
-            personalities = c.personalityRepository,
-            models = c.modelRepository,
-            refreshModelsUseCase = c.refreshModels,
-            rewriteText = c.rewriteText,
-        )
-    }
+    val container = appContainer()
+    val viewModel: PersonalityEditorViewModel = viewModel(
+        key = "editor:${personalityId.orEmpty()}",
+        factory = viewModelFactory {
+            initializer {
+                PersonalityEditorViewModel(
+                    personalityId = personalityId,
+                    personalities = container.personalityRepository,
+                    models = container.modelRepository,
+                    refreshModelsUseCase = container.refreshModels,
+                    rewriteText = container.rewriteText,
+                    savedState = createSavedStateHandle(),
+                )
+            }
+        },
+    )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     val close by rememberUpdatedState(onClose)
@@ -87,6 +100,7 @@ fun PersonalityEditorScreen(personalityId: String?, onClose: () -> Unit, modifie
                     close()
                 }
                 is EditorEffect.TestFinished -> if (effect.success) haptics.confirm() else haptics.reject()
+                EditorEffect.WriteFailed -> haptics.reject()
             }
         }
     }
@@ -195,13 +209,25 @@ private fun EditorForm(
     var nameTouched by rememberSaveable { mutableStateOf(false) }
     var promptTouched by rememberSaveable { mutableStateOf(false) }
     val sample = stringResource(R.string.personalities_editor_sample_text)
+    val scroll = rememberScrollState()
+    // Save is in the top bar, so a failed save scrolls back up to where the form says so.
+    LaunchedEffect(state.writeFailed) {
+        if (state.writeFailed) scroll.animateScrollTo(0)
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = RewriteDimens.gutter, vertical = RewriteDimens.space16),
         verticalArrangement = Arrangement.spacedBy(RewriteDimens.space24),
     ) {
+        if (state.writeFailed) {
+            FieldHelp(
+                text = stringResource(R.string.personalities_editor_write_failed),
+                isError = true,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+            )
+        }
         IconPickerRow(icon = draft.icon, onIconChange = actions::setIcon, onMoreIcons = onMoreIcons)
         Column(verticalArrangement = Arrangement.spacedBy(RewriteDimens.space4)) {
             val nameError = nameTouched && !draft.nameValid
