@@ -40,7 +40,6 @@ data class ProviderUiState(
     val keyUnsaved: Boolean,
     val keyTest: KeyTestState,
     val models: List<String>,
-    /** The chosen model, else the default picked from [models]; null when neither exists. */
     /** The model the user chose for this provider, or null until they choose one. */
     val selectedModel: String?,
     val modelsLoading: Boolean,

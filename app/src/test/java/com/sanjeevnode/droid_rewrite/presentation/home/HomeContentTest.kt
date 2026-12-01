@@ -3,6 +3,8 @@ package com.sanjeevnode.droid_rewrite.presentation.home
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -33,9 +35,14 @@ class HomeContentTest {
     )
 
     private val chosenModels = mutableListOf<Pair<Provider, String>>()
+    private val refreshed = mutableListOf<Provider>()
     private val actions = object : HomeActions by HomePreviewData.actions {
         override fun selectModel(provider: Provider, model: String) {
             chosenModels += provider to model
+        }
+
+        override fun refreshModels(provider: Provider) {
+            refreshed += provider
         }
     }
 
@@ -77,7 +84,7 @@ class HomeContentTest {
     }
 
     @Test
-    fun withAKeyButNoModelOffersTheSuggestion() {
+    fun withAKeyButNoModelAsksForOneAndOffersTheSuggestion() {
         setHome(
             readyState.copy(
                 setup = ActiveSetup(
@@ -88,31 +95,67 @@ class HomeContentTest {
                     hasKey = true,
                     suggestedModel = "gemini-3.8-flash-lite",
                 ),
+                modelsByProvider = mapOf(Provider.GEMINI to listOf("gemini-3.8-flash", "gemini-3.8-flash-lite")),
             ),
         )
-        compose.onNodeWithText(context.getString(R.string.home_no_model_title, Provider.GEMINI.displayName)).assertIsDisplayed()
+        compose.onNodeWithText("Choose a Gemini model").assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.home_no_key_title)).assertDoesNotExist()
-        compose.onNodeWithText("gemini-3.8-flash-lite").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.components_choose_model), useUnmergedTree = true).assertIsDisplayed()
+        compose.waitForIdle()
         assertEquals(emptyList<Pair<Provider, String>>(), chosenModels)
+        assertEquals(emptyList<Provider>(), refreshed)
 
-        compose.onNodeWithText(context.getString(R.string.main_model_use_suggested)).performClick()
+        compose.onNodeWithText(context.getString(R.string.components_use_suggested, "gemini-3.8-flash-lite")).performClick()
 
         assertEquals(listOf(Provider.GEMINI to "gemini-3.8-flash-lite"), chosenModels)
     }
 
     @Test
-    fun chooseModelOpensTheProviderSheet() {
+    fun theChooseModelCardPicksFromTheListOfThePersonalitysProvider() {
+        val personality = DefaultPersonalities.plainEnglish.copy(providerOverride = Provider.ANTHROPIC)
+        setHome(
+            readyState.copy(
+                setup = ActiveSetup(Provider.ANTHROPIC, null, null, personality, hasKey = true, suggestedModel = "claude-haiku-5-5"),
+                configuredProviders = setOf(Provider.GEMINI, Provider.ANTHROPIC),
+                modelsByProvider = mapOf(Provider.ANTHROPIC to listOf("claude-haiku-5-5", "claude-sonnet-5-5")),
+            ),
+        )
+        compose.onNodeWithText("Choose an Anthropic model").assertIsDisplayed()
+
+        compose.onNodeWithText(context.getString(R.string.components_choose_model), useUnmergedTree = true).performClick()
+        compose.onNodeWithText("claude-sonnet-5-5").performClick()
+
+        assertEquals(listOf(Provider.ANTHROPIC to "claude-sonnet-5-5"), chosenModels)
+    }
+
+    @Test
+    fun withoutACachedListTheChooseModelCardLoadsOne() {
+        setHome(readyState.copy(setup = ActiveSetup(Provider.GEMINI, null, null, DefaultPersonalities.plainEnglish, hasKey = true)))
+
+        compose.waitForIdle()
+
+        assertEquals(listOf(Provider.GEMINI), refreshed)
+        assertEquals(emptyList<Pair<Provider, String>>(), chosenModels)
+    }
+
+    @Test
+    fun theProviderSheetTagsTheSuggestionAndPicksNothingByItself() {
         setHome(
             readyState.copy(
                 setup = ActiveSetup(Provider.GEMINI, null, null, DefaultPersonalities.plainEnglish, hasKey = true),
                 modelsByProvider = mapOf(Provider.GEMINI to listOf("gemini-3.8-flash")),
             ),
         )
-        compose.onNodeWithText(context.getString(R.string.home_no_model_action)).performClick()
+        compose.onNodeWithText(Provider.GEMINI.displayName, useUnmergedTree = true).performClick()
         compose.onNodeWithText(context.getString(R.string.home_provider_sheet_title)).assertIsDisplayed()
-        // The sheet offers the suggestion too; nothing is picked until the user taps it.
-        compose.onNodeWithText(context.getString(R.string.main_model_suggested)).assertExists()
+
+        // The card and the sheet both offer the suggestion; nothing is picked until the user taps one.
+        val useSuggested = context.getString(R.string.components_use_suggested, "gemini-3.8-flash")
+        compose.waitForIdle()
         assertEquals(emptyList<Pair<Provider, String>>(), chosenModels)
+        compose.onAllNodesWithText(useSuggested).onLast().performClick()
+
+        assertEquals(listOf(Provider.GEMINI to "gemini-3.8-flash"), chosenModels)
     }
 
     @Test

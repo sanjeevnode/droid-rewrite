@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,6 +22,7 @@ import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeRewriteRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteTextUseCase
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
@@ -38,7 +40,7 @@ class PersonalityEditorContentTest {
     private val settings = FakeSettingsRepository()
     private val personalities = FakePersonalityRepository()
     private val keys = FakeApiKeyRepository()
-    private val models = FakeModelRepository()
+    private val models = FakeModelRepository(cached = mapOf(Provider.ANTHROPIC to listOf("claude-haiku-5-5", "claude-sonnet-5-5")))
     private var closed = 0
 
     private fun setEditor(id: String?) {
@@ -88,6 +90,23 @@ class PersonalityEditorContentTest {
     fun theBuiltInOffersResetToDefault() {
         setEditor(DefaultPersonalities.PLAIN_ENGLISH_ID)
         compose.onNodeWithText(string(R.string.personalities_editor_reset)).assertExists()
+    }
+
+    @Test
+    fun theModelOverrideSuggestsAModelButTheUserPicksIt() {
+        setEditor("starter-shorter")
+        compose.onNodeWithText(string(R.string.personalities_editor_use_global)).performScrollTo().performClick()
+        compose.onNodeWithText(Provider.ANTHROPIC.displayName).performClick()
+
+        val useSuggested = context.getString(R.string.components_use_suggested, "claude-haiku-5-5")
+        compose.onNodeWithText(useSuggested).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.personalities_editor_model_required), useUnmergedTree = true).assertExists()
+
+        compose.onNodeWithText(useSuggested).performClick()
+
+        compose.onNodeWithText(useSuggested).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.personalities_editor_model_required), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("claude-haiku-5-5", useUnmergedTree = true).assertExists()
     }
 
     @Test

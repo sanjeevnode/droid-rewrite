@@ -37,15 +37,14 @@ import com.sanjeevnode.droid_rewrite.presentation.components.ProviderSeal
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButton
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonVariant
 import com.sanjeevnode.droid_rewrite.presentation.main.RewriteModalSheet
-import com.sanjeevnode.droid_rewrite.presentation.main.SuggestedModelRow
 import com.sanjeevnode.droid_rewrite.presentation.personalities.errorCopy
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTextStyles
 
 /**
  * Picks the global provider and its model. Providers without a key say "No key" and offer a way to Settings
- * instead of being selectable. When the active personality overrides the provider, a note says so. The app's
- * suggested model is offered under the list; nothing is chosen until the user picks.
+ * instead of being selectable. When the active personality overrides the provider, a note says so. The model
+ * list tags the app's suggested model and offers it in one tap; nothing is chosen until the user picks.
  */
 @Composable
 internal fun ProviderSheet(
@@ -106,12 +105,9 @@ internal fun ProviderSheet(
                     onRefresh = { actions.refreshModels(provider) },
                     error = state.modelErrorFor(provider)?.let { errorCopy(it.error).oneLine },
                     label = stringResource(R.string.home_provider_model_label, provider.displayName),
+                    suggested = state.suggestedModelFor(provider),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                val suggested = state.suggestedModelFor(provider)
-                if (suggested != null && suggested != chosen) {
-                    SuggestedModelRow(suggested = suggested, onUse = { actions.selectModel(provider, suggested) })
-                }
             }
         }
     }

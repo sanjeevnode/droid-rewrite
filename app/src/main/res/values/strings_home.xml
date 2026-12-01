@@ -9,9 +9,9 @@
     <string name="home_no_key_action">Add key</string>
 
     <!-- A key but no model chosen yet -->
-    <string name="home_no_model_title">Choose a %1$s model</string>
+    <string name="home_no_model_title_a">Choose a %1$s model</string>
+    <string name="home_no_model_title_an">Choose an %1$s model</string>
     <string name="home_no_model_body">Rewrite needs a model before it can start.</string>
-    <string name="home_no_model_action">Choose model</string>
 
     <!-- Provider and model sheet -->
     <string name="home_provider_sheet_title">Provider and model</string>

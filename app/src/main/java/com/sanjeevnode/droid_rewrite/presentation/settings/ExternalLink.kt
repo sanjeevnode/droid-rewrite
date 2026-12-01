@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.presentation.common.withArticle
 import com.sanjeevnode.droid_rewrite.presentation.components.StateLayerIndication
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
@@ -58,7 +59,4 @@ fun ExternalLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 
 /** "Get a Gemini key", "Get an OpenAI key": the article follows how the provider name sounds. */
 @StringRes
-fun getKeyLabel(provider: Provider): Int = when (provider) {
-    Provider.GEMINI -> R.string.settings_get_key_a
-    Provider.OPENAI, Provider.ANTHROPIC -> R.string.settings_get_key_an
-}
+fun getKeyLabel(provider: Provider): Int = withArticle(provider, R.string.settings_get_key_a, R.string.settings_get_key_an)

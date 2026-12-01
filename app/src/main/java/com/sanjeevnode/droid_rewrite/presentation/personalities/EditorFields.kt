@@ -53,7 +53,6 @@ import com.sanjeevnode.droid_rewrite.presentation.components.RewriteCard
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteLinearProgress
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteTextField
 import com.sanjeevnode.droid_rewrite.presentation.main.RewriteModalSheet
-import com.sanjeevnode.droid_rewrite.presentation.main.SuggestedModelRow
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTextStyles
@@ -149,7 +148,8 @@ internal fun IconSheet(current: String, onPick: (String) -> Unit, onDismiss: () 
 
 /**
  * The model override: a provider menu ("Use global" or a provider) and, once a provider is chosen, the model
- * list of that provider. Choosing "Use global" clears both.
+ * list of that provider, which tags the app's suggested model and offers it in one tap. Choosing "Use global"
+ * clears both.
  */
 @Composable
 internal fun ModelOverrideFields(
@@ -187,12 +187,9 @@ internal fun ModelOverrideFields(
                 onRefresh = actions::refreshModels,
                 error = loadError ?: missingModel,
                 label = stringResource(R.string.personalities_editor_model),
+                suggested = state.suggestedModel,
                 modifier = Modifier.fillMaxWidth(),
             )
-            val suggested = state.suggestedModel
-            if (suggested != null && suggested != state.draft.modelOverride) {
-                SuggestedModelRow(suggested = suggested, onUse = { actions.setModel(suggested) })
-            }
         }
     }
 }

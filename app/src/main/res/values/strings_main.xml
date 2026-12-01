@@ -8,8 +8,4 @@
 
     <!-- Shown once after the encrypted stores had to be reset (the Keystore key was lost). -->
     <string name="main_storage_reset">Your saved data was reset because this device\'s encryption key changed. Add your API keys again.</string>
-
-    <!-- The model suggestion under a model picker. The app suggests; the user chooses. -->
-    <string name="main_model_suggested">Suggested</string>
-    <string name="main_model_use_suggested">Use suggested</string>
 </resources>

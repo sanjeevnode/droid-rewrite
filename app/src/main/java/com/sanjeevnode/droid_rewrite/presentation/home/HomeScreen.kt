@@ -48,6 +48,7 @@ import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonVarian
 import com.sanjeevnode.droid_rewrite.presentation.components.SetupCard
 import com.sanjeevnode.droid_rewrite.presentation.components.SkeletonRow
 import com.sanjeevnode.droid_rewrite.presentation.components.rememberHaptics
+import com.sanjeevnode.droid_rewrite.presentation.personalities.errorCopy
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import kotlinx.coroutines.launch
@@ -128,10 +129,10 @@ fun HomeContent(
         ) {
             SetupSection(
                 state = state,
+                actions = actions,
                 onProviderClick = { providerSheetOpen = true },
                 onPersonalityClick = { personalitySheetOpen = true },
                 onOpenSettings = onOpenSettings,
-                onUseModel = actions::selectModel,
             )
             HomeSectionTitle(stringResource(R.string.home_try_it))
             PlaygroundTextField(
@@ -183,10 +184,10 @@ fun HomeContent(
 @Composable
 private fun SetupSection(
     state: HomeUiState,
+    actions: HomeActions,
     onProviderClick: () -> Unit,
     onPersonalityClick: () -> Unit,
     onOpenSettings: () -> Unit,
-    onUseModel: (Provider, String) -> Unit,
 ) {
     val setup = state.setup
     if (state.loading || setup == null) {
@@ -196,12 +197,7 @@ private fun SetupSection(
     }
     when {
         !state.hasAnyKey -> NoKeyCallout(onAddKey = onOpenSettings)
-        state.needsModel -> ChooseModelCallout(
-            provider = setup.provider,
-            suggested = setup.suggestedModel,
-            onUseSuggested = { model -> onUseModel(setup.provider, model) },
-            onChoose = onProviderClick,
-        )
+        state.needsModel -> NeedsModelCallout(state, setup.provider, setup.suggestedModel, actions)
     }
     SetupCard(
         provider = setup.provider,
@@ -211,6 +207,29 @@ private fun SetupSection(
         onProviderClick = onProviderClick,
         onPersonalityClick = onPersonalityClick,
         modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/**
+ * Asks for the missing model of [provider], the provider the next rewrite uses (a personality's override
+ * included). Without a cached list it loads one as soon as it shows, so there is something to choose from.
+ */
+@Composable
+private fun NeedsModelCallout(state: HomeUiState, provider: Provider, suggested: String?, actions: HomeActions) {
+    val models = state.modelsFor(provider)
+    val refreshing = state.refreshingProvider != null
+    val failed = state.modelErrorFor(provider) != null
+    LaunchedEffect(provider) {
+        if (models.isEmpty() && !refreshing && !failed) actions.refreshModels(provider)
+    }
+    ChooseModelCallout(
+        provider = provider,
+        models = models,
+        suggested = suggested ?: state.suggestedModelFor(provider),
+        loading = state.refreshingProvider == provider,
+        error = state.modelErrorFor(provider)?.let { errorCopy(it.error).oneLine },
+        onSelect = { model -> actions.selectModel(provider, model) },
+        onRefresh = { actions.refreshModels(provider) },
     )
 }
 

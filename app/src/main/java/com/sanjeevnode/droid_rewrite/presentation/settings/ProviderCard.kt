@@ -175,6 +175,7 @@ private fun ProviderDetails(state: ProviderUiState, actions: SettingsActions) {
                 onRefresh = { actions.refreshModels(provider) },
                 modifier = Modifier.fillMaxWidth(),
                 error = state.modelsError?.let { ErrorCopies.models(it.cause, provider).text() },
+                suggested = state.suggestedModel,
             )
         }
         FlowRow(
@@ -218,11 +219,12 @@ internal fun sampleProviderStates(): List<ProviderUiState> = listOf(
         keyDraft = "AIzaSyExampleKey000000000004f2Q",
         keyUnsaved = false,
         keyTest = KeyTestState.Valid(41),
-        models = listOf("gemini-3.8-flash", "gemini-3.8-pro", "gemma-4-27b-it"),
-        selectedModel = "gemini-3.8-pro",
+        models = listOf("gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-pro", "gemma-4-27b-it"),
+        selectedModel = "gemini-3.8-flash",
         modelsLoading = false,
         modelsError = null,
         expanded = true,
+        suggestedModel = "gemini-3.8-flash-lite",
     ),
     ProviderUiState(
         provider = Provider.OPENAI,
@@ -244,11 +246,12 @@ internal fun sampleProviderStates(): List<ProviderUiState> = listOf(
         keyDraft = "sk-ant-example",
         keyUnsaved = false,
         keyTest = KeyTestState.Idle,
-        models = listOf("claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5"),
-        selectedModel = "claude-fable-5-2",
+        models = listOf("claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5"),
+        selectedModel = null,
         modelsLoading = false,
         modelsError = null,
         expanded = false,
+        suggestedModel = "claude-haiku-5-5",
     ),
 )
 
@@ -258,5 +261,5 @@ private fun ProviderCardPreview() = PreviewSurface {
     val samples = sampleProviderStates()
     ProviderCard(samples[0], SettingsActions.None)
     ProviderCard(samples[1].copy(expanded = true, keyDraft = "sk-wrong", keyTest = KeyTestState.Invalid(null)), SettingsActions.None)
-    ProviderCard(samples[2], SettingsActions.None)
+    ProviderCard(samples[2].copy(expanded = true), SettingsActions.None)
 }

@@ -32,10 +32,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.presentation.common.withArticle
+import com.sanjeevnode.droid_rewrite.presentation.components.ModelDropdown
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButton
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonVariant
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteCard
-import com.sanjeevnode.droid_rewrite.presentation.main.SuggestedModelRow
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
@@ -94,43 +95,57 @@ internal fun NoKeyCallout(onAddKey: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * The call to action when the next rewrite's provider has a key but no model is chosen: the app's [suggested]
- * model in one tap ([onUseSuggested]), or the provider sheet to pick another ([onChoose]). Without a cached
- * model list there is no suggestion yet; the sheet loads the list.
+ * The call to action when the next rewrite's provider has a key but no model is chosen. The provider's model
+ * list is right here, with the app's [suggested] model tagged and one tap away ("Use suggested"); nothing is
+ * chosen until the user picks ([onSelect]). [onRefresh] reloads the list.
  */
 @Composable
 internal fun ChooseModelCallout(
     provider: Provider,
+    models: List<String>,
     suggested: String?,
-    onUseSuggested: (String) -> Unit,
-    onChoose: () -> Unit,
+    loading: Boolean,
+    error: String?,
+    onSelect: (String) -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HomeCallout(
         icon = R.drawable.ic_tune,
-        title = stringResource(R.string.home_no_model_title, provider.displayName),
+        title = stringResource(withArticle(provider, R.string.home_no_model_title_a, R.string.home_no_model_title_an), provider.displayName),
         body = stringResource(R.string.home_no_model_body),
         modifier = modifier,
-    ) {
-        if (suggested != null) {
-            SuggestedModelRow(suggested = suggested, onUse = { onUseSuggested(suggested) })
-        }
-        RewriteButton(
-            text = stringResource(R.string.home_no_model_action),
-            onClick = onChoose,
-            variant = if (suggested != null) RewriteButtonVariant.Text else RewriteButtonVariant.Filled,
-        )
-    }
+        footer = {
+            // Full width under the text: model ids need the room.
+            ModelDropdown(
+                models = models,
+                selected = null,
+                onSelect = onSelect,
+                loading = loading,
+                onRefresh = onRefresh,
+                error = error,
+                label = stringResource(R.string.home_provider_model_label, provider.displayName),
+                suggested = suggested,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = RewriteDimens.space8),
+            )
+        },
+    )
 }
 
-/** A card that leads Home when something blocks rewriting: an icon, what is missing, and what to do. */
+/**
+ * A card that leads Home when something blocks rewriting: an icon, what is missing, and what to do: [actions]
+ * under the text, or a [footer] across the whole card.
+ */
 @Composable
 private fun HomeCallout(
     @DrawableRes icon: Int,
     title: String,
     body: String,
     modifier: Modifier = Modifier,
-    actions: @Composable ColumnScope.() -> Unit,
+    footer: @Composable ColumnScope.() -> Unit = {},
+    actions: @Composable ColumnScope.() -> Unit = {},
 ) {
     RewriteCard(modifier = modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space16)) {
@@ -158,6 +173,7 @@ private fun HomeCallout(
                 )
             }
         }
+        footer()
     }
 }
 

@@ -90,6 +90,25 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun theModelListSuggestsAModelButTheUserPicksIt() {
+        runBlocking { settings.update { it.copy(activeProvider = Provider.OPENAI) } }
+        showSettings()
+        compose.onNode(hasSetTextAction()).performTextInput("sk-test")
+        compose.onNodeWithText("Test key").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("Use suggested · gpt-6.2")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Choose a model", useUnmergedTree = true).assertExists()
+        assertTrue(settings.current.selectedModels.isEmpty())
+
+        compose.onNodeWithText("Use suggested · gpt-6.2").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(mapOf(Provider.OPENAI to "gpt-6.2"), settings.current.selectedModels)
+        compose.onAllNodesWithText("Use suggested · gpt-6.2").assertCountEquals(0)
+    }
+
+    @Test
     fun removeKeyAsksFirstThenDeletesIt() {
         runBlocking {
             keys.setKey(Provider.GEMINI, "AIza-saved")
