@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NamedNavArgument
@@ -37,7 +35,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.presentation.about.AboutScreen
 import com.sanjeevnode.droid_rewrite.presentation.about.LicensesScreen
 import com.sanjeevnode.droid_rewrite.presentation.home.HomeScreen
@@ -71,16 +68,9 @@ fun AppNavHost(
     val currentRoute = backStackEntry?.destination?.route
     val showBar = NavigationRules.showsNavigationBar(currentRoute)
     val snackbarHostState = remember { SnackbarHostState() }
-    val resetMessage = stringResource(R.string.main_storage_reset)
-    val resetShown by rememberUpdatedState(onStorageResetShown)
     val openSettingsHandled by rememberUpdatedState(onOpenSettingsHandled)
 
-    LaunchedEffect(storageReset) {
-        if (storageReset) {
-            snackbarHostState.showSnackbar(resetMessage, withDismissAction = true, duration = SnackbarDuration.Long)
-            resetShown()
-        }
-    }
+    StorageResetNotice(storageReset = storageReset, hostState = snackbarHostState, onShown = onStorageResetShown)
     LaunchedEffect(openSettingsRequested, currentRoute) {
         if (NavigationRules.shouldOpenSettings(openSettingsRequested, currentRoute)) {
             navController.navigateToTab(Routes.SETTINGS)
