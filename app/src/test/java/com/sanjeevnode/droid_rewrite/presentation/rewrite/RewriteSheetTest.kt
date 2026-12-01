@@ -49,7 +49,6 @@ class RewriteSheetTest {
             settings = settings,
             personalities = personalities,
             apiKeys = FakeApiKeyRepository(mapOf(Provider.GEMINI to "gemini-key")),
-            models = FakeModelRepository(),
             rewrite = rewrite,
             history = FakeHistoryRepository(),
         ),

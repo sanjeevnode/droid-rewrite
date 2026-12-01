@@ -32,7 +32,7 @@ class OnboardingViewModelTest {
     private val keys = FakeApiKeyRepository()
     private val models = FakeModelRepository(remote = mapOf(Provider.ANTHROPIC to claudeModels))
 
-    private fun viewModel() = OnboardingViewModel(settings, TestApiKeyUseCase(settings, keys, models), SAMPLE)
+    private fun viewModel() = OnboardingViewModel(settings, TestApiKeyUseCase(keys, models), SAMPLE)
 
     @Test
     fun startsWithTheSampleAndTheActiveProvider() = runTest {

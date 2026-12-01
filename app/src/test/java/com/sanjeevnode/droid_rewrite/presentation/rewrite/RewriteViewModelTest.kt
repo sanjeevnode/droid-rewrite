@@ -56,7 +56,6 @@ class RewriteViewModelTest {
         settings = settings,
         personalities = personalities,
         apiKeys = keys,
-        models = FakeModelRepository(),
         rewrite = rewrite,
         history = FakeHistoryRepository(),
     )

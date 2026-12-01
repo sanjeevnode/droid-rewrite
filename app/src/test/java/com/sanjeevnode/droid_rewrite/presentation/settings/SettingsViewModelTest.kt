@@ -10,7 +10,7 @@ import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import com.sanjeevnode.droid_rewrite.domain.model.ThemeMode
 import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
-import com.sanjeevnode.droid_rewrite.domain.text.DefaultModelSelector
+import com.sanjeevnode.droid_rewrite.domain.text.ModelSuggester
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,8 +43,8 @@ class SettingsViewModelTest {
         apiKeys = keys,
         models = modelRepository,
         history = history,
-        testApiKey = TestApiKeyUseCase(settings, keys, modelRepository),
-        loadModels = RefreshModelsUseCase(settings, keys, modelRepository),
+        testApiKey = TestApiKeyUseCase(keys, modelRepository),
+        loadModels = RefreshModelsUseCase(keys, modelRepository),
     )
 
     /** Keeps the WhileSubscribed state running for the test. */
@@ -283,7 +283,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun refreshModelsLoadsTheListAndPicksTheDefault() = runTest {
+    fun refreshModelsLoadsTheListAndSuggestsWithoutChoosing() = runTest {
         keys.setKey(Provider.GEMINI, "AIza-saved")
         val vm = viewModel()
         observe(vm)
@@ -294,9 +294,10 @@ class SettingsViewModelTest {
         assertEquals(geminiModels, gemini.models)
         assertFalse(gemini.modelsLoading)
         assertNull(gemini.modelsError)
-        val default = DefaultModelSelector.choose(Provider.GEMINI, geminiModels)
-        assertEquals(default, gemini.selectedModel)
-        assertEquals(default, settings.current.selectedModels[Provider.GEMINI])
+        // The app suggests a model but leaves the choice to the user.
+        assertEquals(ModelSuggester.suggest(Provider.GEMINI, geminiModels), gemini.suggestedModel)
+        assertNull(gemini.selectedModel)
+        assertNull(settings.current.selectedModels[Provider.GEMINI])
     }
 
     @Test

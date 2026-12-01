@@ -45,8 +45,8 @@ class SettingsScreenTest {
             apiKeys = keys,
             models = models,
             history = history,
-            testApiKey = TestApiKeyUseCase(settings, keys, models),
-            loadModels = RefreshModelsUseCase(settings, keys, models),
+            testApiKey = TestApiKeyUseCase(keys, models),
+            loadModels = RefreshModelsUseCase(keys, models),
         )
         compose.setContent {
             RewriteTheme {

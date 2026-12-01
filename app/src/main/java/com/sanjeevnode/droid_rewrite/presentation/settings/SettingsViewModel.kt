@@ -10,7 +10,7 @@ import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.HistoryRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
-import com.sanjeevnode.droid_rewrite.domain.text.DefaultModelSelector
+import com.sanjeevnode.droid_rewrite.domain.text.ModelSuggester
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
 import kotlinx.coroutines.Job
@@ -212,7 +212,9 @@ class SettingsViewModel(
             keyUnsaved = key.draft.isNotBlank() && key.draft.trim() != key.saved,
             keyTest = key.test,
             models = cached,
-            selectedModel = current.selectedModels[provider]?.takeIf { it.isNotBlank() } ?: DefaultModelSelector.choose(provider, cached),
+            // Only the user's own choice: the app suggests a model but never picks one.
+            selectedModel = current.selectedModels[provider]?.takeIf { it.isNotBlank() },
+            suggestedModel = ModelSuggester.suggest(provider, cached),
             modelsLoading = load.loading,
             modelsError = load.error,
             expanded = provider in ui.expanded,

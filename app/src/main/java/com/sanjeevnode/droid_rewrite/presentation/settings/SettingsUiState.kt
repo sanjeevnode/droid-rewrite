@@ -41,10 +41,13 @@ data class ProviderUiState(
     val keyTest: KeyTestState,
     val models: List<String>,
     /** The chosen model, else the default picked from [models]; null when neither exists. */
+    /** The model the user chose for this provider, or null until they choose one. */
     val selectedModel: String?,
     val modelsLoading: Boolean,
     val modelsError: Failure?,
     val expanded: Boolean,
+    /** The cheapest current model in [models], shown as "Suggested". Never selected automatically. */
+    val suggestedModel: String? = null,
 ) {
     val tag: ProviderTag
         get() = when {
@@ -58,6 +61,6 @@ data class ProviderUiState(
 
     override fun toString(): String =
         "ProviderUiState(provider=$provider, active=$active, hasKey=$hasKey, keyDraft=<redacted>, keyUnsaved=$keyUnsaved, " +
-            "keyTest=$keyTest, models=${models.size}, selectedModel=$selectedModel, modelsLoading=$modelsLoading, " +
+            "keyTest=$keyTest, models=${models.size}, selectedModel=$selectedModel, suggestedModel=$suggestedModel, modelsLoading=$modelsLoading, " +
             "modelsError=$modelsError, expanded=$expanded)"
 }

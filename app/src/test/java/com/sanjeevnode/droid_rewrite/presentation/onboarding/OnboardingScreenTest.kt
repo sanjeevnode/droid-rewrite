@@ -39,7 +39,7 @@ class OnboardingScreenTest {
     private fun pressBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     private fun showOnboarding(): OnboardingViewModel {
-        val viewModel = OnboardingViewModel(settings, TestApiKeyUseCase(settings, keys, models), SAMPLE)
+        val viewModel = OnboardingViewModel(settings, TestApiKeyUseCase(keys, models), SAMPLE)
         compose.setContent {
             RewriteTheme { OnboardingScreen(viewModel = viewModel, onFinished = { finished++ }) }
         }
