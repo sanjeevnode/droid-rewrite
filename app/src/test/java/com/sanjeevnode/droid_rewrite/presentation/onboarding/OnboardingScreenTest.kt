@@ -1,11 +1,16 @@
 package com.sanjeevnode.droid_rewrite.presentation.onboarding
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
@@ -22,15 +27,17 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class OnboardingScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val settings = FakeSettingsRepository()
     private val keys = FakeApiKeyRepository()
-    private val models = FakeModelRepository()
+    private val models = FakeModelRepository(remote = mapOf(Provider.ANTHROPIC to listOf("claude-haiku-5-0", "claude-sonnet-5-5")))
     private var finished = 0
 
+    private fun pressBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
     private fun showOnboarding(): OnboardingViewModel {
-        val viewModel = OnboardingViewModel(settings, TestApiKeyUseCase(settings, keys, models), "Hi all, a wordy sample.")
+        val viewModel = OnboardingViewModel(settings, TestApiKeyUseCase(settings, keys, models), SAMPLE)
         compose.setContent {
             RewriteTheme { OnboardingScreen(viewModel = viewModel, onFinished = { finished++ }) }
         }
@@ -93,5 +100,53 @@ class OnboardingScreenTest {
         compose.onNodeWithText("Start").performClick()
 
         assertEquals(1, finished)
+    }
+
+    @Test
+    fun backOnTheProviderStepReturnsToWelcome() {
+        showOnboarding()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Choose your AI").assertIsDisplayed()
+
+        pressBack()
+
+        compose.onNodeWithText("Rewrite text anywhere").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Step 1 of 3").assertIsDisplayed()
+        assertEquals(0, finished)
+    }
+
+    @Test
+    fun workingKeyShowsItsResultAndBecomesTheActiveProvider() {
+        showOnboarding()
+        compose.onNodeWithText("Next").performClick()
+
+        compose.onNodeWithText("Anthropic").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("sk-ant-key")
+        compose.onNodeWithText("Test key").performScrollTo().performClick()
+
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("Key works. 2 models available."), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(Provider.ANTHROPIC, settings.current.activeProvider)
+        assertEquals("sk-ant-key", keys.savedKey(Provider.ANTHROPIC))
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Try it now").assertIsDisplayed()
+    }
+
+    @Test
+    fun rewriteInTryItShowsSuccessAndBackFinishes() {
+        val viewModel = showOnboarding()
+
+        compose.runOnUiThread { viewModel.onTryItTextChange("Hi all, the office is closed on Monday.") }
+        compose.onNodeWithText("You're all set.").assertIsDisplayed()
+        pressBack()
+        compose.waitForIdle()
+
+        assertEquals(1, finished)
+        assertTrue(settings.current.onboardingCompleted)
+    }
+
+    private companion object {
+        const val SAMPLE = "Hi all, I just wanted to let you know that the office will actually be closed on Monday."
     }
 }

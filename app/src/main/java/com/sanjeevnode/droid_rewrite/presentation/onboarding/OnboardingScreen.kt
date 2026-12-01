@@ -115,7 +115,9 @@ fun OnboardingContent(
     val goTo: (Int) -> Unit = { page ->
         scope.launch { if (reducedMotion) pagerState.scrollToPage(page) else pagerState.animateScrollToPage(page) }
     }
+    // Back steps through the pages. Once Rewrite worked, back leaves like Start: onboarding is done.
     BackHandler(enabled = !state.succeeded && pagerState.currentPage > 0) { goTo(pagerState.currentPage - 1) }
+    BackHandler(enabled = state.succeeded) { actions.finish() }
     Column(
         modifier = modifier
             .fillMaxSize()
