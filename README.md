@@ -149,7 +149,10 @@ A push to the **`release/prod`** branch also does two more things:
 keytool -genkeypair -v -keystore rewrite-release.jks -alias rewrite -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-Keep this file and its passwords safe, and keep them out of the repository. You must sign every update with the same
+keytool asks for one password. It makes a PKCS12 keystore (the default since JDK 9), which uses the same password for
+the store and the key, so it never asks for a separate key password.
+
+Keep this file and its password safe, and keep them out of the repository. You must sign every update with the same
 key.
 
 ### Add the secrets
@@ -173,6 +176,9 @@ gh secret set KEY_ALIAS --body rewrite
 ```bash
 gh secret set KEY_PASSWORD
 ```
+
+`gh secret set` asks for the value of `KEYSTORE_PASSWORD` and of `KEY_PASSWORD`. For both, enter the password you gave
+keytool.
 
 On macOS, use `base64 -i rewrite-release.jks -o rewrite-release.jks.b64` for the first step.
 
