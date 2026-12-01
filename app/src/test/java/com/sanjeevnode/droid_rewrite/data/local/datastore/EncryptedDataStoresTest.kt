@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.sanjeevnode.droid_rewrite.data.local.containsUtf8
 import com.sanjeevnode.droid_rewrite.data.local.model.ApiKeys
+import com.sanjeevnode.droid_rewrite.data.local.model.ModelCache
+import com.sanjeevnode.droid_rewrite.data.local.model.ModelQuirks
 import com.sanjeevnode.droid_rewrite.data.local.softwareCipher
 import com.sanjeevnode.droid_rewrite.data.local.softwareKey
 import com.sanjeevnode.droid_rewrite.data.local.testStores
@@ -101,13 +103,21 @@ class EncryptedDataStoresTest {
         original.settings.updateData { changedSettings }
         original.apiKeys.updateData { ApiKeys(mapOf(Provider.OPENAI to "sk-SECRET")) }
         original.personalities.updateData { listOf(DefaultPersonalities.plainEnglish) }
+        original.history.updateData {
+            listOf(HistoryEntry("h1", "draft", "result", "Shorter", "content_cut", Provider.GEMINI, "gemini-model-x", 1L))
+        }
+        original.modelCache.updateData { ModelCache(mapOf(Provider.GEMINI to listOf("gemini-model-x"))) }
+        original.modelQuirks.updateData { ModelQuirks(setOf("gemma-model-a")) }
 
         val resets = mutableListOf<LocalStore>()
         val lostKey = testStores(copyOfStoreFiles(directory), softwareCipher()) { resets += it }
         assertEquals(AppSettings(), lostKey.settings.data.first())
         assertEquals(ApiKeys(), lostKey.apiKeys.data.first())
         assertEquals(DefaultPersonalities.initial, lostKey.personalities.data.first())
-        assertEquals(setOf(LocalStore.SETTINGS, LocalStore.API_KEYS, LocalStore.PERSONALITIES), resets.toSet())
+        assertEquals(emptyList<HistoryEntry>(), lostKey.history.data.first())
+        assertEquals(ModelCache(), lostKey.modelCache.data.first())
+        assertEquals(ModelQuirks(), lostKey.modelQuirks.data.first())
+        assertEquals(LocalStore.entries.toSet(), resets.toSet())
 
         lostKey.settings.updateData { it.copy(onboardingCompleted = true) }
         assertTrue(lostKey.settings.data.first().onboardingCompleted)
