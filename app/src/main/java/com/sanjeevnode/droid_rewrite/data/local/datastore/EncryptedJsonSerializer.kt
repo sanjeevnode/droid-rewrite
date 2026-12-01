@@ -10,6 +10,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.GeneralSecurityException
+import java.util.Collections
+import java.util.IdentityHashMap
 import javax.crypto.AEADBadTagException
 
 /**
@@ -101,9 +103,24 @@ class EncryptedJsonSerializer<T>(
  */
 class StoreUnavailableException(message: String, cause: Throwable) : IOException(message, cause)
 
-/** True when this failure, or one of its causes, is a [StoreUnavailableException]. DataStore wraps it in its own IOException. */
-internal fun Throwable.isStoreUnavailable(): Boolean =
-    generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is StoreUnavailableException }
+/**
+ * True when this failure, one of its causes or one of their suppressed exceptions is a [StoreUnavailableException].
+ * DataStore wraps it in its own IOException; when the Keystore fails while a bad file is reset (the confirming
+ * read, or the write of the default), DataStore throws the reset's [CorruptionException]
+ * with the failure attached as a suppressed exception instead.
+ */
+internal fun Throwable.isStoreUnavailable(): Boolean {
+    val pending = ArrayDeque<Throwable>().apply { add(this@isStoreUnavailable) }
+    val seen = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+    while (pending.isNotEmpty() && seen.size < MAX_FAILURES_EXAMINED) {
+        val failure = pending.removeFirst()
+        if (!seen.add(failure)) continue
+        if (failure is StoreUnavailableException) return true
+        failure.cause?.let(pending::add)
+        pending.addAll(failure.suppressed)
+    }
+    return false
+}
 
-/** How far down a cause chain [isStoreUnavailable] looks; a chain that loops back on itself must still end. */
-private const val MAX_CAUSE_DEPTH = 8
+/** How many failures [isStoreUnavailable] looks at; failures that refer back to each other must still end. */
+private const val MAX_FAILURES_EXAMINED = 32

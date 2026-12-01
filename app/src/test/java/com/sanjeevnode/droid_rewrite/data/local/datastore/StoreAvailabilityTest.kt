@@ -1,5 +1,6 @@
 package com.sanjeevnode.droid_rewrite.data.local.datastore
 
+import androidx.datastore.core.CorruptionException
 import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -117,5 +118,24 @@ class StoreAvailabilityTest {
     fun unavailabilityIsFoundBehindDataStoresOwnException() {
         assertTrue(keystoreDown.isStoreUnavailable())
         assertFalse(IOException("disk full").isStoreUnavailable())
+    }
+
+    @Test
+    fun unavailabilityIsFoundWhereDataStoreSuppressedIt() {
+        // DataStore throws the first CorruptionException of a reset and attaches a failed write of the default to it.
+        val resetFailed = CorruptionException("bad file").apply { addSuppressed(keystoreDown) }
+        assertTrue(resetFailed.isStoreUnavailable())
+        assertTrue(IOException("read failed", resetFailed).isStoreUnavailable())
+        assertFalse(CorruptionException("bad file").apply { addSuppressed(IOException("disk full")) }.isStoreUnavailable())
+    }
+
+    @Test
+    fun aFailureThatRefersBackToItselfStillEnds() {
+        val first = IOException("first")
+        val second = IOException("second", first)
+        first.initCause(second)
+        first.addSuppressed(second)
+        second.addSuppressed(first)
+        assertFalse(first.isStoreUnavailable())
     }
 }

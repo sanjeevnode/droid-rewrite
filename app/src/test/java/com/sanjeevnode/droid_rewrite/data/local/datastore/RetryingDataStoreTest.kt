@@ -2,6 +2,7 @@ package com.sanjeevnode.droid_rewrite.data.local.datastore
 
 import androidx.datastore.core.DataStore
 import com.sanjeevnode.droid_rewrite.data.local.FlakyCipher
+import com.sanjeevnode.droid_rewrite.data.local.crypto.AeadCipher
 import com.sanjeevnode.droid_rewrite.data.local.model.ApiKeys
 import com.sanjeevnode.droid_rewrite.data.local.softwareCipher
 import com.sanjeevnode.droid_rewrite.data.local.softwareKey
@@ -31,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.io.IOException
+import java.security.ProviderException
 
 /**
  * The stores' `data` when the Keystore fails: it keeps the file, emits nothing made up, retries, and reports the
@@ -136,6 +138,37 @@ class RetryingDataStoreTest {
         assertEquals(emptyList<Any?>(), values)
         assertEquals(StorageStatus.UNAVAILABLE, availability.status.value)
         assertArrayEquals(sealed, file.readBytes())
+    }
+
+    @Test
+    fun aKeystoreFailureWhileABadFileIsResetWaitsToo() = runTest {
+        val directory = savedStores()
+        // A key that cannot open the saved files, so the store resets them; writing the default needs the Keystore.
+        val otherKey = softwareCipher()
+        var keystoreFails = true
+        val cipher = object : AeadCipher {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray =
+                if (keystoreFails) throw ProviderException("Keystore operation failed") else otherKey.encrypt(plaintext, associatedData)
+
+            override fun decrypt(ciphertext: ByteArray, associatedData: ByteArray): ByteArray = otherKey.decrypt(ciphertext, associatedData)
+        }
+        val availability = StoreAvailability(backgroundScope)
+        val resets = mutableListOf<LocalStore>()
+        val stores = testStores(directory, cipher, availability) { resets += it }
+
+        // DataStore throws the reset's CorruptionException, with the failed write attached as a suppressed exception.
+        val values = record(stores.apiKeys.data)
+        advanceTimeBy(SERIALIZER_RETRIES_MILLIS + 1)
+
+        assertEquals(emptyList<Any?>(), values)
+        assertEquals(StorageStatus.UNAVAILABLE, availability.status.value)
+
+        keystoreFails = false
+        advanceTimeBy(ONE_MINUTE_MILLIS)
+
+        assertEquals(listOf(ApiKeys()), values)
+        assertEquals(StorageStatus.AVAILABLE, availability.status.value)
+        assertEquals(setOf(LocalStore.API_KEYS), resets.toSet())
     }
 
     @Test
