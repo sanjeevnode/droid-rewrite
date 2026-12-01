@@ -3,6 +3,7 @@ package com.sanjeevnode.droid_rewrite.data.repository
 import com.sanjeevnode.droid_rewrite.data.local.containsUtf8
 import com.sanjeevnode.droid_rewrite.data.local.testStores
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -17,6 +18,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ApiKeyRepositoryImplTest {
     @get:Rule val tmp = TemporaryFolder()

@@ -1,7 +1,7 @@
 package com.sanjeevnode.droid_rewrite.presentation.components
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.style.TextDecoration
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiff

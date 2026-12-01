@@ -9,6 +9,7 @@ import com.sanjeevnode.droid_rewrite.data.remote.rewriteErrorOf
 import com.sanjeevnode.droid_rewrite.data.remote.sseData
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -26,6 +27,7 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 /** Robolectric for the real org.json (the JVM unit-test android.jar only has stubs). */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class GeminiClientTest {

@@ -214,7 +214,10 @@ class UrlConnectionTransportTest {
         /** Blocks until the client closes the connection (a read returns end of stream or fails). */
         fun awaitClientClose(socket: Socket) {
             try {
-                while (socket.getInputStream().read() >= 0) Unit
+                val input = socket.getInputStream()
+                do {
+                    val byte = input.read()
+                } while (byte >= 0)
             } catch (_: IOException) {
                 // A reset also means the client is gone.
             }
