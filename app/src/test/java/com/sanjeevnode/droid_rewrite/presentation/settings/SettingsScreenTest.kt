@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -58,6 +59,19 @@ class SettingsScreenTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun whileTheStoresLoadItShowsPlaceholdersNamedForTalkBack() {
+        compose.setContent {
+            RewriteTheme {
+                SettingsContent(SettingsUiState(), SettingsActions.None, versionName = "1.0.42", showWallpaperColors = true)
+            }
+        }
+
+        compose.onNodeWithText("Settings").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Loading settings").assertExists()
+        compose.onAllNodesWithText("Gemini").assertCountEquals(0)
     }
 
     @Test

@@ -44,6 +44,7 @@ import com.sanjeevnode.droid_rewrite.presentation.common.readClipboardText
 import com.sanjeevnode.droid_rewrite.presentation.common.rewriteViewModel
 import com.sanjeevnode.droid_rewrite.presentation.components.SectionHeader
 import com.sanjeevnode.droid_rewrite.presentation.components.SettingsValueRow
+import com.sanjeevnode.droid_rewrite.presentation.components.SkeletonRow
 import com.sanjeevnode.droid_rewrite.presentation.components.rememberHaptics
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
@@ -174,10 +175,18 @@ fun SettingsContent(
                 icon = R.drawable.ic_info,
             )
             Spacer(Modifier.height(RewriteDimens.space16))
+        } else {
+            // The stores are still being decrypted: placeholders, the first one named for TalkBack.
+            Column(Modifier.padding(top = RewriteDimens.space16)) {
+                SkeletonRow(contentDescription = stringResource(R.string.settings_loading))
+                repeat(SKELETON_ROWS - 1) { SkeletonRow() }
+            }
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
     }
 }
+
+private const val SKELETON_ROWS = 4
 
 /** Sample state for previews and tests. */
 internal fun sampleSettingsState(): SettingsUiState = SettingsUiState(
@@ -197,6 +206,12 @@ private fun SettingsLightPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
 @Composable
 private fun SettingsDarkPreview() = RewriteTheme(themeMode = ThemeMode.DARK) {
     SettingsContent(sampleSettingsState(), SettingsActions.None, versionName = "1.0.42", showWallpaperColors = true)
+}
+
+@Preview(name = "Settings, loading", showBackground = true, widthDp = 360, heightDp = 640)
+@Composable
+private fun SettingsLoadingPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
+    SettingsContent(SettingsUiState(), SettingsActions.None, versionName = "1.0.42", showWallpaperColors = true)
 }
 
 @Preview(name = "Settings, 200% text", showBackground = true, widthDp = 360, heightDp = 2600, fontScale = 2f)
