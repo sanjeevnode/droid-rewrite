@@ -1,15 +1,25 @@
 package com.sanjeevnode.droid_rewrite.data.local.crypto
 
+import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.security.keystore.StrongBoxUnavailableException
+import com.sanjeevnode.droid_rewrite.data.local.softwareKey
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.security.InvalidAlgorithmParameterException
+import java.security.KeyStoreException
+import java.security.ProviderException
+import javax.crypto.SecretKey
 
-/** The Keystore itself is not available on the JVM; this checks the key's parameters. */
+/** The Keystore itself is not available on the JVM; this checks the key's parameters and the StrongBox fallback. */
 @RunWith(RobolectricTestRunner::class)
 class AndroidKeystoreKeyProviderTest {
 
@@ -34,5 +44,56 @@ class AndroidKeystoreKeyProviderTest {
     @Test
     fun defaultAliasIsVersioned() {
         assertEquals("rewrite_data_key_v1", AndroidKeystoreKeyProvider.DEFAULT_ALIAS)
+    }
+
+    /** Records the StrongBox flag of every spec it is asked to generate, failing as [failure] says. */
+    private class RecordingGenerator(private val failure: (KeyGenParameterSpec) -> Exception?) : (KeyGenParameterSpec) -> SecretKey {
+        val strongBoxRequests = mutableListOf<Boolean>()
+        val key: SecretKey = softwareKey()
+
+        override fun invoke(spec: KeyGenParameterSpec): SecretKey {
+            strongBoxRequests += spec.isStrongBoxBacked
+            failure(spec)?.let { throw it }
+            return key
+        }
+    }
+
+    @Test
+    fun strongBoxIsUsedWhenAvailable() {
+        val generator = RecordingGenerator { null }
+        val key = AndroidKeystoreKeyProvider.createPreferringStrongBox("alias", Build.VERSION_CODES.P, generator)
+        assertSame(generator.key, key)
+        assertEquals(listOf(true), generator.strongBoxRequests)
+    }
+
+    @Test
+    fun missingStrongBoxFallsBackToTheRegularKeystore() {
+        val generator = RecordingGenerator { if (it.isStrongBoxBacked) StrongBoxUnavailableException() else null }
+        val key = AndroidKeystoreKeyProvider.createPreferringStrongBox("alias", Build.VERSION_CODES.TIRAMISU, generator)
+        assertSame(generator.key, key)
+        assertEquals(listOf(true, false), generator.strongBoxRequests)
+    }
+
+    @Test
+    fun aStrongBoxSpecRejectedAtInitFallsBackToo() {
+        val generator = RecordingGenerator { if (it.isStrongBoxBacked) InvalidAlgorithmParameterException() else null }
+        AndroidKeystoreKeyProvider.createPreferringStrongBox("alias", Build.VERSION_CODES.P, generator)
+        assertEquals(listOf(true, false), generator.strongBoxRequests)
+    }
+
+    @Test
+    fun strongBoxIsNotTriedBeforeApi28() {
+        val generator = RecordingGenerator { null }
+        AndroidKeystoreKeyProvider.createPreferringStrongBox("alias", Build.VERSION_CODES.O_MR1, generator)
+        assertEquals(listOf(false), generator.strongBoxRequests)
+    }
+
+    @Test
+    fun aRegularKeystoreFailureIsNotSwallowed() {
+        val generator = RecordingGenerator { if (it.isStrongBoxBacked) ProviderException() else KeyStoreException("unavailable") }
+        assertThrows(KeyStoreException::class.java) {
+            AndroidKeystoreKeyProvider.createPreferringStrongBox("alias", Build.VERSION_CODES.P, generator)
+        }
+        assertEquals(listOf(true, false), generator.strongBoxRequests)
     }
 }

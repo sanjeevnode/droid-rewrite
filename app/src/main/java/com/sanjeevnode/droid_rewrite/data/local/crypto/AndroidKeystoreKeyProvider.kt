@@ -3,7 +3,6 @@ package com.sanjeevnode.droid_rewrite.data.local.crypto
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import androidx.annotation.RequiresApi
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.ProviderException
@@ -41,21 +40,7 @@ class AndroidKeystoreKeyProvider(private val alias: String = DEFAULT_ALIAS) : Se
         return existing ?: create()
     }
 
-    private fun create(): SecretKey {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            try {
-                return createInStrongBox()
-            } catch (_: ProviderException) {
-                // StrongBoxUnavailableException is a ProviderException: fall back to the regular Keystore.
-            } catch (_: GeneralSecurityException) {
-                // Some devices reject the StrongBox spec at init time: fall back as well.
-            }
-        }
-        return generate(keySpec(alias, strongBox = false))
-    }
-
-    @RequiresApi(Build.VERSION_CODES.P)
-    private fun createInStrongBox(): SecretKey = generate(keySpec(alias, strongBox = true))
+    private fun create(): SecretKey = createPreferringStrongBox(alias, Build.VERSION.SDK_INT, ::generate)
 
     private fun generate(spec: KeyGenParameterSpec): SecretKey =
         KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).run {
@@ -67,6 +52,27 @@ class AndroidKeystoreKeyProvider(private val alias: String = DEFAULT_ALIAS) : Se
         const val DEFAULT_ALIAS = "rewrite_data_key_v1"
         const val KEY_SIZE_BITS = 256
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+
+        /**
+         * Generates the key in StrongBox on API 28+ ([sdkInt]) and falls back to the regular Keystore when
+         * StrongBox is missing or rejects the spec. A failure of the regular Keystore is not caught.
+         */
+        internal fun createPreferringStrongBox(
+            alias: String,
+            sdkInt: Int,
+            generate: (KeyGenParameterSpec) -> SecretKey,
+        ): SecretKey {
+            if (sdkInt >= Build.VERSION_CODES.P) {
+                try {
+                    return generate(keySpec(alias, strongBox = true))
+                } catch (_: ProviderException) {
+                    // StrongBoxUnavailableException is a ProviderException: fall back to the regular Keystore.
+                } catch (_: GeneralSecurityException) {
+                    // Some devices reject the StrongBox spec at init time: fall back as well.
+                }
+            }
+            return generate(keySpec(alias, strongBox = false))
+        }
 
         /** The key's parameters. [strongBox] must only be true on API 28+. */
         internal fun keySpec(alias: String, strongBox: Boolean): KeyGenParameterSpec {
