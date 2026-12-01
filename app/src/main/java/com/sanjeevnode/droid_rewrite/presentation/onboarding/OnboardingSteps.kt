@@ -77,9 +77,7 @@ private fun StepPage(title: String, content: @Composable ColumnScope.() -> Unit)
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier
-                .padding(horizontal = RewriteDimens.space8)
-                .semantics { heading() },
+            modifier = Modifier.semantics { heading() },
         )
         content()
     }
@@ -100,14 +98,13 @@ internal fun WelcomeStep() {
             text = stringResource(R.string.onboarding_welcome_title),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier
-                .padding(start = RewriteDimens.space8, end = RewriteDimens.space8, top = RewriteDimens.space16)
+                .padding(top = RewriteDimens.space16)
                 .semantics { heading() },
         )
         Text(
             text = stringResource(R.string.onboarding_welcome_body),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = RewriteDimens.space8),
         )
     }
 }
