@@ -25,7 +25,11 @@ class AndroidKeystoreKeyProvider(private val alias: String = DEFAULT_ALIAS) : Se
     @Volatile
     private var cached: SecretKey? = null
 
-    override fun key(): SecretKey = cached ?: synchronized(this) {
+    /**
+     * Creation is serialized process-wide, not per instance: generating a key for an alias that already has
+     * one replaces it, so two instances racing on first use would leave data sealed with a discarded key.
+     */
+    override fun key(): SecretKey = cached ?: synchronized(CREATION_LOCK) {
         cached ?: loadOrCreate().also { cached = it }
     }
 
@@ -52,6 +56,7 @@ class AndroidKeystoreKeyProvider(private val alias: String = DEFAULT_ALIAS) : Se
         const val DEFAULT_ALIAS = "rewrite_data_key_v1"
         const val KEY_SIZE_BITS = 256
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private val CREATION_LOCK = Any()
 
         /**
          * Generates the key in StrongBox on API 28+ ([sdkInt]) and falls back to the regular Keystore when
