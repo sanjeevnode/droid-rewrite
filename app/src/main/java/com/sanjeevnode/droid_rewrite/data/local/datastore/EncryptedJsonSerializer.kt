@@ -106,8 +106,8 @@ class StoreUnavailableException(message: String, cause: Throwable) : IOException
 /**
  * True when this failure, one of its causes or one of their suppressed exceptions is a [StoreUnavailableException].
  * DataStore wraps it in its own IOException; when the Keystore fails while a bad file is reset (the confirming
- * read, or the write of the default), DataStore throws the reset's [CorruptionException]
- * with the failure attached as a suppressed exception instead.
+ * read, or the write of the default), DataStore throws the reset's [CorruptionException] with the failure attached
+ * as a suppressed exception instead.
  */
 internal fun Throwable.isStoreUnavailable(): Boolean {
     val pending = ArrayDeque<Throwable>().apply { add(this@isStoreUnavailable) }
