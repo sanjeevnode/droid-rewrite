@@ -71,6 +71,16 @@ class RefreshModelsUseCaseTest {
     }
 
     @Test
+    fun blankSavedKeyCountsAsMissing() = runTest {
+        val blankKeys = FakeApiKeyRepository(mapOf(Provider.OPENAI to "  "))
+
+        val error = runCatching { RefreshModelsUseCase(settings, blankKeys, models)(Provider.OPENAI) }.exceptionOrNull()
+
+        assertEquals(RewriteError.MissingKey(Provider.OPENAI), error)
+        assertTrue(models.refreshes.isEmpty())
+    }
+
+    @Test
     fun loadErrorPropagatesAndChangesNothing() = runTest {
         val failure = RewriteError.Network(Provider.OPENAI, "Unable to resolve host")
         models.setCached(Provider.OPENAI, listOf("gpt-4o"))

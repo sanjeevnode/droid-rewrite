@@ -1,8 +1,10 @@
 package com.sanjeevnode.droid_rewrite.domain.usecase
 
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeHistoryRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeRewriteRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Personality
@@ -97,6 +99,17 @@ class ObserveActiveSetupUseCaseTest {
     }
 
     @Test
+    fun overrideProviderWithoutKeyHasNoKey() = runTest {
+        keys.setKey(Provider.GEMINI, "gemini-key")
+        settings.update { it.copy(activePersonalityId = openAiPersonality.id) }
+
+        val setup = observe().first()
+
+        assertEquals(Provider.OPENAI, setup.provider)
+        assertFalse(setup.hasKey)
+    }
+
+    @Test
     fun providerOverrideUsesThatProvidersCachedDefault() = runTest {
         models.setCached(Provider.OPENAI, listOf("gpt-4.1", "gpt-5", "gpt-5-mini"))
         models.setCached(Provider.GEMINI, listOf("gemini-3.5-flash"))
@@ -139,5 +152,42 @@ class ObserveActiveSetupUseCaseTest {
         assertTrue(latest.hasKey)
         assertEquals("starter-shorter", latest.personality.id)
         assertNull(emissions.first().model)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun followsEditsToTheActivePersonality() = runTest(UnconfinedTestDispatcher()) {
+        settings.update { it.copy(activePersonalityId = openAiPersonality.id) }
+        val emissions = mutableListOf<ActiveSetup>()
+        backgroundScope.launch { observe().collect { emissions += it } }
+
+        personalities.upsert(openAiPersonality.copy(providerOverride = Provider.ANTHROPIC, modelOverride = "claude-opus-4-1"))
+
+        assertEquals(listOf(Provider.OPENAI, Provider.ANTHROPIC), emissions.map { it.provider })
+        assertEquals("Claude Opus 4.1", emissions.last().modelDisplayName)
+    }
+
+    @Test
+    fun resolvesTheSameSetupAsRewriteTextUseCase() = runTest {
+        Provider.entries.forEach { keys.setKey(it, "${it.name.lowercase()}-key") }
+        models.setCached(Provider.GEMINI, listOf("gemini-2.5-flash", "gemini-3.5-flash"))
+        models.setCached(Provider.OPENAI, listOf("gpt-5", "gpt-5-mini"))
+        models.setCached(Provider.ANTHROPIC, listOf("claude-3-7-sonnet-20250219", "claude-sonnet-4-5"))
+        val rewrite = RewriteTextUseCase(settings, personalities, keys, models, FakeRewriteRepository(), FakeHistoryRepository())
+        val changes: List<suspend () -> Unit> = listOf(
+            {},
+            { settings.update { it.copy(activeProvider = Provider.ANTHROPIC) } },
+            { settings.update { it.copy(selectedModels = mapOf(Provider.ANTHROPIC to "claude-opus-4-1")) } },
+            { settings.update { it.copy(activePersonalityId = openAiPersonality.id) } },
+            { personalities.upsert(openAiPersonality.copy(modelOverride = "gpt-5-mini")) },
+            { settings.update { it.copy(activePersonalityId = "deleted") } },
+        )
+
+        changes.forEach { change ->
+            change()
+            val started = rewrite("text").first() as RewriteProgress.Started
+            val expected = ActiveSetup(started.provider, started.model, started.modelDisplayName, started.personality, hasKey = true)
+            assertEquals(expected, observe().first())
+        }
     }
 }
