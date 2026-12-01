@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the About and open-source licences screens (presentation/about). -->
+<resources>
+    <string name="about_title">About</string>
+    <string name="about_back">Back</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_tagline">Rewrite selected text in any app with the AI model you choose.</string>
+    <string name="about_made_by">Made by</string>
+    <string name="about_developer" translatable="false">sanjeevnode</string>
+    <string name="about_website">Website</string>
+    <string name="about_github" translatable="false">GitHub</string>
+    <string name="about_linkedin" translatable="false">LinkedIn</string>
+    <string name="about_project">Project</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_report_problem">Report a problem</string>
+    <string name="about_licenses">Open-source licences</string>
+    <string name="about_footer">Your text goes only to the provider you pick. No ads, no analytics.</string>
+
+    <!-- Open-source licences -->
+    <string name="about_licenses_intro">Rewrite is built with these open-source projects. Tap one to open its page.</string>
+    <string name="about_licenses_libraries">Libraries and assets</string>
+    <string name="about_licenses_texts">Licence texts</string>
+    <string name="about_license_summary">%1$s · %2$s</string>
+    <string name="about_license_apache" translatable="false">Apache License 2.0</string>
+    <string name="about_license_ofl" translatable="false">SIL Open Font License 1.1</string>
+    <string name="about_license_loading">Loading…</string>
+
+    <!-- Project names: proper nouns, not translated. -->
+    <string name="about_lib_core" translatable="false">AndroidX Core</string>
+    <string name="about_lib_activity" translatable="false">AndroidX Activity</string>
+    <string name="about_lib_lifecycle" translatable="false">AndroidX Lifecycle</string>
+    <string name="about_lib_navigation" translatable="false">AndroidX Navigation</string>
+    <string name="about_lib_datastore" translatable="false">AndroidX DataStore</string>
+    <string name="about_lib_compose" translatable="false">AndroidX Compose</string>
+    <string name="about_lib_kotlin" translatable="false">Kotlin standard library</string>
+    <string name="about_lib_coroutines" translatable="false">kotlinx.coroutines</string>
+    <string name="about_lib_reorderable" translatable="false">Reorderable</string>
+    <string name="about_lib_manrope" translatable="false">Manrope font</string>
+    <string name="about_lib_symbols" translatable="false">Material Symbols</string>
+</resources>
