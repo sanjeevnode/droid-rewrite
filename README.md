@@ -126,8 +126,11 @@ The debug APK is in `app/build/outputs/apk/debug/`.
 The screenshots above come from the app's own UI code, rendered on the JVM with Robolectric:
 
 ```bash
-./gradlew :app:testDebugUnitTest --tests '*Readme*' -PscreenshotsDir=docs/screenshots
+./gradlew :app:testDebugUnitTest --rerun --tests '*Readme*' -PscreenshotsDir=docs/screenshots
 ```
+
+Keep `--rerun`: the images are not task outputs Gradle knows about, so without it Gradle can skip the tests as up to
+date (or take them from its build cache) and write nothing.
 
 ## Releases
 

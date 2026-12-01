@@ -62,9 +62,12 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Renders the README's screenshots into `docs/screenshots/`. It runs only when a directory is given, so CI skips it:
+ * Renders the README's screenshots into `docs/screenshots/`, with [ReadmeSheetScreenshots] (the filter matches both).
+ * It runs only when a directory is given, so CI skips it:
  *
- * ./gradlew :app:testDebugUnitTest --tests '*ReadmeScreenshots*' -PscreenshotsDir=docs/screenshots
+ * ./gradlew :app:testDebugUnitTest --rerun --tests '*Readme*' -PscreenshotsDir=docs/screenshots
+ *
+ * `--rerun` matters: the images are not declared task outputs, so an up-to-date or cached test task writes nothing.
  *
  * The main screens are the real [MainActivity] on the in-memory fakes. The sheet is the real [RewriteSheetContent]
  * on its sheet surface over a plain stand-in for another app, since Robolectric cannot draw a second window.
