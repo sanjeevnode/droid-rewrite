@@ -32,6 +32,9 @@ import java.io.File
  * [EncryptedJsonSerializer]), and each store's `data` waits until the Keystore answers again instead of failing or
  * emitting defaults, while the shared [StoreAvailability] reports it (see [RetryingDataStore]). Writes still fail
  * while a store cannot be read.
+ *
+ * [modelQuirks] is the exception: it holds a hint the app can do without, so its reads fail instead of waiting and
+ * it is never reported as unavailable.
  */
 class EncryptedDataStores(
     val settings: DataStore<AppSettings>,
@@ -40,6 +43,11 @@ class EncryptedDataStores(
     val personalities: DataStore<List<Personality>>,
     val history: DataStore<List<HistoryEntry>>,
     val modelCache: DataStore<ModelCache>,
+    /**
+     * Gemini models that reject the thinking budget: a hint only (see the Gemini client), so a rewrite must never
+     * wait for it. While the Keystore fails, its reads and writes fail after the serializer's retries instead of
+     * waiting, and the app's storage status is left alone.
+     */
     val modelQuirks: DataStore<ModelQuirks>,
 ) {
     companion object {
@@ -77,9 +85,9 @@ class EncryptedDataStores(
             availability: StoreAvailability = StoreAvailability(scope),
             fileFor: (LocalStore) -> File,
         ): EncryptedDataStores {
-            fun <T> store(store: LocalStore, default: T, mapper: JsonMapper<T>): DataStore<T> = RetryingDataStore(
-                store = store,
-                delegate = DataStoreFactory.create(
+            /** With [waitForKeystore], reads wait out a failing Keystore ([RetryingDataStore]); without it they fail. */
+            fun <T> store(store: LocalStore, default: T, mapper: JsonMapper<T>, waitForKeystore: Boolean = true): DataStore<T> {
+                val dataStore = DataStoreFactory.create(
                     serializer = EncryptedJsonSerializer(store.storeName, default, mapper, cipher),
                     corruptionHandler = ReplaceFileCorruptionHandler {
                         onReset(store)
@@ -87,9 +95,9 @@ class EncryptedDataStores(
                     },
                     scope = scope,
                     produceFile = { fileFor(store) },
-                ),
-                availability = availability,
-            )
+                )
+                return if (waitForKeystore) RetryingDataStore(store, dataStore, availability) else dataStore
+            }
 
             return EncryptedDataStores(
                 settings = store(LocalStore.SETTINGS, AppSettings(), AppSettingsJsonMapper),
@@ -97,7 +105,7 @@ class EncryptedDataStores(
                 personalities = store(LocalStore.PERSONALITIES, DefaultPersonalities.initial, PersonalitiesJsonMapper),
                 history = store(LocalStore.HISTORY, emptyList(), HistoryJsonMapper),
                 modelCache = store(LocalStore.MODEL_CACHE, ModelCache(), ModelCacheJsonMapper),
-                modelQuirks = store(LocalStore.MODEL_QUIRKS, ModelQuirks(), ModelQuirksJsonMapper),
+                modelQuirks = store(LocalStore.MODEL_QUIRKS, ModelQuirks(), ModelQuirksJsonMapper, waitForKeystore = false),
             )
         }
     }
