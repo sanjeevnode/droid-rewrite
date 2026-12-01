@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -282,7 +283,8 @@ class RewriteViewModel(
 
     /**
      * Ends the sheet once like [close], sending [effect] after [beforeClosing] has run. A failure of
-     * [beforeClosing] is ignored: it never keeps the sheet open.
+     * [beforeClosing], or one that takes longer than [BEFORE_CLOSING_TIMEOUT_MILLIS], is ignored: it never keeps
+     * the sheet open.
      */
     private fun close(effect: RewriteEffect.Close, beforeClosing: suspend () -> Unit) {
         if (finished) return
@@ -290,9 +292,10 @@ class RewriteViewModel(
         cancelWork()
         viewModelScope.launch {
             try {
-                beforeClosing()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
+                withTimeoutOrNull(BEFORE_CLOSING_TIMEOUT_MILLIS) { beforeClosing() }
+            } catch (_: CancellationException) {
+                // Stop if this job was cancelled; a cancellation from inside the write is just another failure.
+                ensureActive()
             } catch (_: Exception) {
                 // Only a convenience for next time; the result still goes back.
             }
@@ -339,6 +342,9 @@ class RewriteViewModel(
     companion object {
         /** How long the sheet's own "Copied" confirmation stays. */
         const val COPIED_MILLIS = 2_000L
+
+        /** The longest Replace waits to remember its caller before sending the result back anyway. */
+        const val BEFORE_CLOSING_TIMEOUT_MILLIS = 1_000L
 
         /** Above this many characters (original plus result) the Compare diff is computed off the main thread. */
         const val LONG_TEXT_CHARS = 2_000

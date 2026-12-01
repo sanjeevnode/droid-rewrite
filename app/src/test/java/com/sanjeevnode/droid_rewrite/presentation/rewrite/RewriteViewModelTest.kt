@@ -11,6 +11,7 @@ import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.text.RewriteLimits
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiff
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteTextUseCase
@@ -38,6 +39,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -278,6 +280,27 @@ class RewriteViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("com.example.mail", CALLER), settings.current.autoReplaceApps.toList())
+    }
+
+    @Test
+    fun aCallerThatCannotBeRememberedNeverHoldsTheResultBack() = runTest {
+        val failing = object : SettingsRepository by settings {
+            override suspend fun update(transform: (AppSettings) -> AppSettings) = throw IOException("No space left on device")
+        }
+        val hanging = object : SettingsRepository by settings {
+            override suspend fun update(transform: (AppSettings) -> AppSettings) = awaitCancellation()
+        }
+        for (repository in listOf(failing, hanging)) {
+            val viewModel = RewriteViewModel(useCase, repository, personalities, diffDispatcher = dispatcher)
+            val effects = effectsOf(viewModel)
+            viewModel.start(editable())
+            advanceUntilIdle()
+
+            viewModel.replace()
+            advanceUntilIdle()
+
+            assertEquals(RewriteEffect.Finish("Hello world."), effects.last())
+        }
     }
 
     @Test
