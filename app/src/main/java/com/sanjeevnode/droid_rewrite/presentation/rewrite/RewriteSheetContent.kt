@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,12 +64,18 @@ fun RewriteSheetContent(
     Column(modifier = modifier.fillMaxWidth().padding(bottom = RewriteDimens.space16)) {
         when (state) {
             RewriteUiState.Waiting -> Unit
-            is RewriteUiState.Empty -> EmptyContent(state.source, onClose = events::dismiss)
-            is RewriteUiState.Picking -> PickingContent(state, onPick = events::pick)
             is RewriteUiState.Working -> WorkingContent(state, events)
-            is RewriteUiState.Error -> ErrorContent(state.copy, events)
+            // These have no text card to shrink: they scroll as a whole when large text makes them taller than the sheet.
+            is RewriteUiState.Empty -> ScrollingContent { EmptyContent(state.source, onClose = events::dismiss) }
+            is RewriteUiState.Picking -> ScrollingContent { PickingContent(state, onPick = events::pick) }
+            is RewriteUiState.Error -> ScrollingContent { ErrorContent(state.copy, events) }
         }
     }
+}
+
+@Composable
+private fun ScrollingContent(content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.verticalScroll(rememberScrollState()), content = content)
 }
 
 @Composable

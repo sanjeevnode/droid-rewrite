@@ -12,7 +12,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -49,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiffResult
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButton
@@ -74,55 +74,68 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
  * Loading and Result in one layout: the header with the personality switcher, the text card (the faded original
  * with a shimmer while loading, then the streamed result or the comparison), the status or Result/Compare row,
  * the read-only note, and the thumb-zone action row. The card scrolls when the text is long; the header and the
- * actions stay in place.
+ * actions stay in place unless the sheet is too short for them (see [PinnedColumn]).
  */
 @Composable
-internal fun ColumnScope.WorkingContent(state: RewriteUiState.Working, events: RewriteSheetEvents) {
+internal fun WorkingContent(state: RewriteUiState.Working, events: RewriteSheetEvents, modifier: Modifier = Modifier) {
     var switcherOpen by rememberSaveable { mutableStateOf(false) }
     val result = state as? RewriteUiState.Result
     val done = result != null && !result.streaming
-    SheetHeader(
-        title = stringResource(if (done) R.string.rewrite_title_done else R.string.rewrite_title_working),
-        personality = state.personality,
-        onSwitch = { switcherOpen = !switcherOpen },
-        announce = true,
-    )
     val reducedMotion = RewriteTheme.reducedMotion
-    AnimatedVisibility(
-        visible = switcherOpen,
-        enter = if (reducedMotion) EnterTransition.None else expandVertically(spatialSpec()) + fadeIn(effectsSpec()),
-        exit = if (reducedMotion) ExitTransition.None else shrinkVertically(spatialSpec()) + fadeOut(effectsSpec()),
-    ) {
-        PersonalityRow(
-            personalities = state.personalities,
-            selectedId = state.personality?.id,
-            onSelect = { id ->
-                switcherOpen = false
-                if (id != state.personality?.id) events.switchPersonality(id)
-            },
-            modifier = Modifier.padding(bottom = RewriteDimens.space8),
-        )
-    }
     val scroll = rememberScrollState()
     val streaming = result?.streaming == true
-    // While the text streams in, keep its newest words in view when it outgrows the sheet.
+    // While the text streams in, keep its newest words in view when it outgrows the card.
     LaunchedEffect(streaming) {
         if (streaming) snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) }
     }
-    Column(
-        modifier = Modifier
-            .weight(1f, fill = false)
-            .verticalScroll(scroll)
-            .padding(horizontal = SheetSidePadding),
-    ) {
-        TextCard(state)
-    }
-    when (state) {
-        is RewriteUiState.Loading -> LoadingStatus(state)
-        is RewriteUiState.Result -> ResultMeta(state, onToggleCompare = events::toggleCompare)
-    }
-    if (state.showReadOnlyNote) ReadOnlyNote()
-    ActionRow(state, events)
+    PinnedColumn(
+        modifier = modifier,
+        middleMinHeight = CARD_MIN_HEIGHT,
+        top = {
+            Column {
+                SheetHeader(
+                    title = stringResource(if (done) R.string.rewrite_title_done else R.string.rewrite_title_working),
+                    personality = state.personality,
+                    onSwitch = { switcherOpen = !switcherOpen },
+                    announce = true,
+                )
+                AnimatedVisibility(
+                    visible = switcherOpen,
+                    enter = if (reducedMotion) EnterTransition.None else expandVertically(spatialSpec()) + fadeIn(effectsSpec()),
+                    exit = if (reducedMotion) ExitTransition.None else shrinkVertically(spatialSpec()) + fadeOut(effectsSpec()),
+                ) {
+                    PersonalityRow(
+                        personalities = state.personalities,
+                        selectedId = state.personality?.id,
+                        onSelect = { id ->
+                            switcherOpen = false
+                            if (id != state.personality?.id) events.switchPersonality(id)
+                        },
+                        modifier = Modifier.padding(bottom = RewriteDimens.space8),
+                    )
+                }
+            }
+        },
+        middle = {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(scroll)
+                    .padding(horizontal = SheetSidePadding),
+            ) {
+                TextCard(state)
+            }
+        },
+        bottom = {
+            Column {
+                when (state) {
+                    is RewriteUiState.Loading -> LoadingStatus(state)
+                    is RewriteUiState.Result -> ResultMeta(state, onToggleCompare = events::toggleCompare)
+                }
+                if (state.showReadOnlyNote) ReadOnlyNote()
+                ActionRow(state, events)
+            }
+        },
+    )
 }
 
 /** The card that grows (on a spatial spring) from the faded original into the result. */
@@ -361,6 +374,9 @@ private fun ActionRow(state: RewriteUiState.Working, events: RewriteSheetEvents)
         }
     }
 }
+
+/** The least the text card shrinks to before the whole sheet scrolls instead (large text, small screens). */
+private val CARD_MIN_HEIGHT = 160.dp
 
 /** Copy, which reads "Copied" with a check for a moment after copying where the system shows no confirmation. */
 @Composable
