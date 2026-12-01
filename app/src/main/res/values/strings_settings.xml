@@ -58,7 +58,7 @@
     <string name="settings_version">Version %1$s</string>
 
     <!-- What went wrong when testing a key or loading models: what happened, then what to do. -->
-    <string name="settings_error_missing_key">Paste a %1$s key first.</string>
+    <string name="settings_error_missing_key">Paste your %1$s key first.</string>
     <string name="settings_error_models_need_key">Test a key to load models.</string>
     <string name="settings_error_invalid_key">%1$s did not accept this key. Check it and try again.</string>
     <string name="settings_error_quota">This key reached its %1$s limit. Wait a moment or check your plan.</string>

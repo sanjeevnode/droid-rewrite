@@ -3,17 +3,20 @@ package com.sanjeevnode.droid_rewrite.presentation.rewrite
 import androidx.compose.runtime.Immutable
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.presentation.common.withArticle
 
 /**
  * A failure in the sheet's words: a human [title] that says what happened, a one-line [message] that says
- * what to do (naming the provider), and optional [details] for the curious: "HTTP 503 · gemini-3.5-flash"
- * and the provider's own message, shown in monospace under "Details".
+ * what to do (naming the provider), and optional [details] for the curious: "HTTP 503 · gemini-3.8-flash"
+ * and the provider's own message, shown in monospace under "Details". [fixInSettings] marks a failure only
+ * Settings can fix (no key, no model): the sheet then offers "Open settings" alone, since Retry would fail again.
  */
 @Immutable
 data class ErrorCopy(
     val title: UiText,
     val message: UiText,
     val details: String?,
+    val fixInSettings: Boolean = false,
 )
 
 /** Turns every [RewriteError] (and any other failure) into [ErrorCopy]. */
@@ -41,7 +44,9 @@ object RewriteErrorCopy {
         val (title, message) = when (rewriteError) {
             is RewriteError.MissingKey -> res(R.string.rewrite_error_missing_key_title) to res(R.string.rewrite_error_missing_key_message)
             is RewriteError.InvalidKey -> res(R.string.rewrite_error_invalid_key_title) to res(R.string.rewrite_error_invalid_key_message)
-            is RewriteError.NoModel -> res(R.string.rewrite_error_no_model_title) to res(R.string.rewrite_error_no_model_message)
+            is RewriteError.NoModel ->
+                res(withArticle(rewriteError.provider, R.string.rewrite_error_no_model_title_a, R.string.rewrite_error_no_model_title_an)) to
+                    UiText.Res(R.string.rewrite_error_no_model_message)
             is RewriteError.QuotaExceeded -> res(R.string.rewrite_error_quota_title) to res(R.string.rewrite_error_quota_message)
             is RewriteError.Overloaded -> res(R.string.rewrite_error_overloaded_title) to UiText.Res(R.string.rewrite_error_overloaded_message)
             is RewriteError.ModelUnavailable ->
@@ -55,10 +60,11 @@ object RewriteErrorCopy {
             RewriteError.StorageReset ->
                 UiText.Res(R.string.rewrite_error_storage_reset_title) to UiText.Res(R.string.rewrite_error_storage_reset_message)
         }
-        return ErrorCopy(title, message, details(rewriteError, model, userText))
+        val fixInSettings = rewriteError is RewriteError.MissingKey || rewriteError is RewriteError.NoModel
+        return ErrorCopy(title, message, details(rewriteError, model, userText), fixInSettings)
     }
 
-    /** "HTTP 503 · gemini-3.5-flash" on the first line, the provider's message on the second; null when both are empty. */
+    /** "HTTP 503 · gemini-3.8-flash" on the first line, the provider's message on the second; null when both are empty. */
     private fun details(error: RewriteError, requestModel: String?, userText: String?): String? {
         val model = when (error) {
             is RewriteError.QuotaExceeded -> error.model

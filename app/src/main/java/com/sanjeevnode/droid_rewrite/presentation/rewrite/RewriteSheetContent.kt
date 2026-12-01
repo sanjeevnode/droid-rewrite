@@ -127,9 +127,10 @@ private fun ErrorContent(copy: ErrorCopy, events: RewriteSheetEvents) {
         title = copy.title.resolve(),
         message = copy.message.resolve(),
         details = copy.details,
-        onRetry = events::retry,
+        onRetry = if (copy.fixInSettings) null else events::retry,
         onOpenSettings = events::openSettings,
         buttonSize = RewriteButtonSize.Large,
+        settingsLabel = stringResource(if (copy.fixInSettings) R.string.rewrite_open_settings else R.string.components_settings),
         modifier = Modifier
             .padding(horizontal = SheetSidePadding)
             .padding(top = RewriteDimens.space8),

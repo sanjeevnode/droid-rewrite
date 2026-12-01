@@ -51,6 +51,20 @@ class ErrorPanelTest {
         assertEquals(1, settings)
     }
 
+    @Test
+    fun withoutRetrySettingsIsTheOnlyActionAndCanBeRelabelled() {
+        var settings = 0
+        compose.setContent {
+            RewriteTheme {
+                ErrorPanel(title = TITLE, message = MESSAGE, onOpenSettings = { settings++ }, settingsLabel = "Open settings")
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.components_retry)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.components_settings)).assertDoesNotExist()
+        compose.onNodeWithText("Open settings").performClick()
+        assertEquals(1, settings)
+    }
+
     private companion object {
         const val TITLE = "Gemini is busy right now."
         const val MESSAGE = "Try again in a moment."

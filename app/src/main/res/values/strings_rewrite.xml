@@ -35,11 +35,14 @@
 
     <!-- Errors: a headline that says what happened, then one line that says what to do. -->
     <string name="rewrite_error_missing_key_title">Add your %1$s key</string>
-    <string name="rewrite_error_missing_key_message">Rewrite needs a %1$s API key. Add it in Settings.</string>
+    <string name="rewrite_error_missing_key_message">Rewrite needs your %1$s API key. Add it in Settings.</string>
     <string name="rewrite_error_invalid_key_title">%1$s did not accept your key</string>
     <string name="rewrite_error_invalid_key_message">Check your %1$s key in Settings, or create a new one.</string>
-    <string name="rewrite_error_no_model_title">Choose a %1$s model</string>
-    <string name="rewrite_error_no_model_message">Open Settings, load the %1$s models and pick one.</string>
+    <string name="rewrite_error_no_model_title_a">Choose a %1$s model</string>
+    <string name="rewrite_error_no_model_title_an">Choose an %1$s model</string>
+    <string name="rewrite_error_no_model_message">Rewrite needs a model before it can start. Pick one in Settings.</string>
+    <!-- The only action when Settings is the fix (no key or no model yet). -->
+    <string name="rewrite_open_settings">Open settings</string>
     <string name="rewrite_error_quota_title">You reached your %1$s limit</string>
     <string name="rewrite_error_quota_message">Wait a minute and try again, or check your %1$s plan.</string>
     <string name="rewrite_error_overloaded_title">%1$s is busy right now</string>

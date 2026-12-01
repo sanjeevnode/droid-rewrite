@@ -24,6 +24,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -176,6 +178,16 @@ class RewriteSheetContentTest {
         compose.onNodeWithText(string(R.string.components_retry)).performClick()
         compose.onNodeWithText(string(R.string.components_settings)).performClick()
         assertEquals(listOf("retry", "openSettings"), events.calls)
+    }
+
+    @Test
+    fun noModelOffersOpenSettingsAloneBecauseRetryWouldFailAgain() {
+        show(RewriteUiState.Error(RewriteErrorCopy.of(RewriteError.NoModel(Provider.OPENAI))))
+
+        compose.onNodeWithText("Choose an OpenAI model", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.components_retry)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.rewrite_open_settings)).performClick()
+        assertEquals(listOf("openSettings"), events.calls)
     }
 
     @Test

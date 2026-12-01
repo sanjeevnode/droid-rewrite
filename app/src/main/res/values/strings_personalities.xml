@@ -60,7 +60,8 @@
     <string name="personalities_error_missing_key_message">Add your %1$s API key in Settings.</string>
     <string name="personalities_error_invalid_key_title">%1$s rejected the API key.</string>
     <string name="personalities_error_invalid_key_message">Check the key in Settings.</string>
-    <string name="personalities_error_no_model_title">Choose a %1$s model.</string>
+    <string name="personalities_error_no_model_title_a">Choose a %1$s model.</string>
+    <string name="personalities_error_no_model_title_an">Choose an %1$s model.</string>
     <string name="personalities_error_no_model_message">Pick one on Home, or give this personality its own model.</string>
     <string name="personalities_error_quota_title">%1$s quota reached.</string>
     <string name="personalities_error_quota_message">Wait a moment, or check your plan with %1$s.</string>

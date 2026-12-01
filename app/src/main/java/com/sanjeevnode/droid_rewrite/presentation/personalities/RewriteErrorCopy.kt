@@ -6,6 +6,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalResources
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.presentation.common.withArticle
 
 /**
  * A failure in the app's voice: [title] says what happened, [message] what to do, and [details] carries the
@@ -32,8 +33,10 @@ fun Resources.errorCopy(error: RewriteError?): ErrorCopy {
         is RewriteError.InvalidKey ->
             getString(R.string.personalities_error_invalid_key_title, provider) to
                 getString(R.string.personalities_error_invalid_key_message)
-        is RewriteError.NoModel ->
-            getString(R.string.personalities_error_no_model_title, provider) to getString(R.string.personalities_error_no_model_message)
+        is RewriteError.NoModel -> {
+            val title = withArticle(error.provider, R.string.personalities_error_no_model_title_a, R.string.personalities_error_no_model_title_an)
+            getString(title, provider) to getString(R.string.personalities_error_no_model_message)
+        }
         is RewriteError.QuotaExceeded ->
             getString(R.string.personalities_error_quota_title, provider) to
                 getString(R.string.personalities_error_quota_message, error.provider.company)

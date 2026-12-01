@@ -64,6 +64,23 @@ class RewriteErrorCopyTest {
     }
 
     @Test
+    fun noModelAsksTheUserToChooseOneInSettings() {
+        assertEquals("Choose a Gemini model", RewriteErrorCopy.of(RewriteError.NoModel(Provider.GEMINI)).title.resolve(resources))
+        assertEquals("Choose an Anthropic model", RewriteErrorCopy.of(RewriteError.NoModel(Provider.ANTHROPIC)).title.resolve(resources))
+        val copy = RewriteErrorCopy.of(RewriteError.NoModel(Provider.OPENAI))
+        assertEquals("Choose an OpenAI model", copy.title.resolve(resources))
+        assertEquals("Rewrite needs a model before it can start. Pick one in Settings.", copy.message.resolve(resources))
+        assertTrue(copy.fixInSettings)
+        assertNull(copy.details)
+    }
+
+    @Test
+    fun onlyFailuresThatSettingsFixesSkipRetry() {
+        val settingsOnly = everyError.filter { RewriteErrorCopy.of(it).fixInSettings }.map { it::class }.toSet()
+        assertEquals(setOf(RewriteError.MissingKey::class, RewriteError.NoModel::class), settingsOnly)
+    }
+
+    @Test
     fun timeoutNamesTheSecondsAndTheSetting() {
         val message = RewriteErrorCopy.of(RewriteError.Timeout(Provider.OPENAI, 45)).message.resolve(resources)
         assertTrue(message, message.contains("45 seconds"))
