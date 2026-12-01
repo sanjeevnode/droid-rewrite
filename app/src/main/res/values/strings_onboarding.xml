@@ -35,7 +35,6 @@
     <string name="onboarding_try_title">Try it now</string>
     <string name="onboarding_try_sample">Hi all,\nI just wanted to reach out and let everyone know that, as it turns out, the office will actually be closed on Monday due to the fact that it is a holiday.\nHave a nice weekend.</string>
     <string name="onboarding_try_hint">Type or paste some text</string>
-    <string name="onboarding_try_field">Practice text</string>
     <string name="onboarding_try_step_select">Long-press a word, then drag to select the sentence.</string>
     <string name="onboarding_try_step_tap">Tap Rewrite in the menu.</string>
     <!-- Shown above the practice field when a rewrite would fail before it starts. -->

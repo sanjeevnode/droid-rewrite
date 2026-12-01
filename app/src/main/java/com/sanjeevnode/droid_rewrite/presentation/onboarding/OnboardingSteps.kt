@@ -305,7 +305,6 @@ internal fun TryItStep(state: OnboardingUiState, actions: OnboardingActions, onF
             text = state.tryItText,
             onTextChange = actions::onTryItTextChange,
             hint = stringResource(R.string.onboarding_try_hint),
-            contentDescription = stringResource(R.string.onboarding_try_field),
         )
         Column(verticalArrangement = Arrangement.spacedBy(RewriteDimens.space12)) {
             NumberedStep(1, stringResource(R.string.onboarding_try_step_select))

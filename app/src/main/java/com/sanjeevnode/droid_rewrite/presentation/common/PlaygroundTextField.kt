@@ -27,7 +27,8 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
  * list other apps' selection items, which is why the playground (Home) and onboarding's "Try it" use this.
  *
  * [onTextChange] fires for typing and for replacements made by Rewrite; onboarding uses it to detect success.
- * Styled with the theme: square 4dp outline, theme colours, 16sp body text.
+ * Styled with the theme: square 4dp outline, theme colours, 16sp body text. [hint] is its label for TalkBack too:
+ * it takes no content description, because on an editable field TalkBack reads that instead of the text.
  */
 @Composable
 fun PlaygroundTextField(
@@ -36,7 +37,6 @@ fun PlaygroundTextField(
     hint: String,
     modifier: Modifier = Modifier,
     minHeight: Dp = 112.dp,
-    contentDescription: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val textColor = colors.onSurface.toArgb()
@@ -59,7 +59,6 @@ fun PlaygroundTextField(
                 setLineSpacing(0f, 1.25f)
                 minLines = 3
                 setTextIsSelectable(true)
-                this.contentDescription = contentDescription
                 setText(text)
                 addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit

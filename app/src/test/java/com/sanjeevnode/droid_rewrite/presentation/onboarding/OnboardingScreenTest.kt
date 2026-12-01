@@ -1,5 +1,8 @@
 package com.sanjeevnode.droid_rewrite.presentation.onboarding
 
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +30,7 @@ import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -185,6 +189,26 @@ class OnboardingScreenTest {
 
         assertEquals(1, finished)
         assertTrue(settings.current.onboardingCompleted)
+    }
+
+    @Test
+    fun thePracticeFieldIsReadAsItsTextNotALabel() {
+        showOnboarding()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Try it now").assertIsDisplayed()
+
+        val field = editTextsIn(compose.activity.window.decorView).single()
+        // On an editable field TalkBack would read a content description instead of the sample text.
+        assertNull(field.contentDescription)
+        assertEquals("Type or paste some text", field.hint.toString())
+        assertEquals(SAMPLE, field.text.toString())
+    }
+
+    private fun editTextsIn(view: View): List<EditText> = when (view) {
+        is EditText -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { editTextsIn(view.getChildAt(it)) }
+        else -> emptyList()
     }
 
     @Test
