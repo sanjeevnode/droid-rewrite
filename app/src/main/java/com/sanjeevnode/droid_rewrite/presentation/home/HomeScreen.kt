@@ -130,8 +130,8 @@ fun HomeContent(
             PlaygroundTextField(
                 text = state.playgroundText,
                 onTextChange = actions::updatePlayground,
+                // No content description: on an EditText it would replace the typed text for TalkBack; the hint labels it.
                 hint = stringResource(R.string.home_playground_hint),
-                contentDescription = stringResource(R.string.home_playground_description),
                 modifier = focusPlayground.modifier,
             )
             RecentSection(
