@@ -28,8 +28,10 @@ import java.io.File
  *
  * Build exactly one instance per process (DataStore allows a single active store per file). Each store
  * resets to its default when its file cannot be decrypted with the key (for example when the Keystore key was
- * lost) or cannot be parsed, instead of crashing. A Keystore failure is not a bad file: after a few retries
- * the read fails with [StoreUnavailableException] and the file is kept (see [EncryptedJsonSerializer]).
+ * lost) or cannot be parsed, instead of crashing. A Keystore failure is not a bad file: the file is kept (see
+ * [EncryptedJsonSerializer]), and each store's `data` waits until the Keystore answers again instead of failing or
+ * emitting defaults, while the shared [StoreAvailability] reports it (see [RetryingDataStore]). Writes still fail
+ * while a store cannot be read.
  */
 class EncryptedDataStores(
     val settings: DataStore<AppSettings>,
@@ -47,19 +49,24 @@ class EncryptedDataStores(
         /** The scope production stores run in: IO work, and one failing store does not cancel the others. */
         fun defaultScope(): CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
+        /** The directory inside [filesDir] that holds every store file. */
+        fun directory(filesDir: File): File = File(filesDir, DIRECTORY)
+
         /**
          * Stores in `filesDir/datastore/`. [onReset] is called (on the store's scope) when a store had to be
-         * reset to its default because its file could not be decrypted with the key or parsed.
+         * reset to its default because its file could not be decrypted with the key or parsed. [availability]
+         * tracks the stores the Keystore cannot open; it must use the same [scope].
          */
         fun create(
             context: Context,
             cipher: AeadCipher,
             scope: CoroutineScope = defaultScope(),
             onReset: (LocalStore) -> Unit = {},
+            availability: StoreAvailability = StoreAvailability(scope),
         ): EncryptedDataStores {
             val appContext = context.applicationContext ?: context
             // Resolved lazily by DataStore on its own scope, so building the stores does no disk I/O.
-            return create(cipher, scope, onReset) { store -> File(File(appContext.filesDir, DIRECTORY), store.fileName) }
+            return create(cipher, scope, onReset, availability) { store -> File(directory(appContext.filesDir), store.fileName) }
         }
 
         /** Stores at the files [fileFor] returns. Tests use this with temporary files and a test scope. */
@@ -67,16 +74,21 @@ class EncryptedDataStores(
             cipher: AeadCipher,
             scope: CoroutineScope,
             onReset: (LocalStore) -> Unit = {},
+            availability: StoreAvailability = StoreAvailability(scope),
             fileFor: (LocalStore) -> File,
         ): EncryptedDataStores {
-            fun <T> store(store: LocalStore, default: T, mapper: JsonMapper<T>): DataStore<T> = DataStoreFactory.create(
-                serializer = EncryptedJsonSerializer(store.storeName, default, mapper, cipher),
-                corruptionHandler = ReplaceFileCorruptionHandler {
-                    onReset(store)
-                    default
-                },
-                scope = scope,
-                produceFile = { fileFor(store) },
+            fun <T> store(store: LocalStore, default: T, mapper: JsonMapper<T>): DataStore<T> = RetryingDataStore(
+                store = store,
+                delegate = DataStoreFactory.create(
+                    serializer = EncryptedJsonSerializer(store.storeName, default, mapper, cipher),
+                    corruptionHandler = ReplaceFileCorruptionHandler {
+                        onReset(store)
+                        default
+                    },
+                    scope = scope,
+                    produceFile = { fileFor(store) },
+                ),
+                availability = availability,
             )
 
             return EncryptedDataStores(

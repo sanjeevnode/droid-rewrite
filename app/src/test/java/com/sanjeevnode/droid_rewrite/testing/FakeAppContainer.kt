@@ -7,6 +7,7 @@ import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeRewriteRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
 import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.HistoryRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
@@ -36,6 +37,11 @@ class FakeAppContainer : AppContainer() {
     override fun acknowledgeStorageReset() {
         storageResetState.value = false
     }
+
+    /** What [storageStatus] reports; tests set it to show the "can't open your data" states. */
+    val storageStatusState = MutableStateFlow(StorageStatus.AVAILABLE)
+
+    override val storageStatus: StateFlow<StorageStatus> = storageStatusState.asStateFlow()
 
     override val settingsRepository: SettingsRepository get() = settings
     override val personalityRepository: PersonalityRepository get() = personalities

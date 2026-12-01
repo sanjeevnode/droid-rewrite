@@ -1,5 +1,6 @@
 package com.sanjeevnode.droid_rewrite.di
 
+import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
 import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.HistoryRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
@@ -29,6 +30,13 @@ abstract class AppContainer {
     abstract val storageReset: StateFlow<Boolean>
 
     abstract fun acknowledgeStorageReset()
+
+    /**
+     * [StorageStatus.UNAVAILABLE] while saved data cannot be decrypted because the device's key store is not
+     * answering. Meanwhile the repositories' flows emit nothing (no defaults, no errors) and their writes fail;
+     * the data appears on its own once the key store answers again.
+     */
+    abstract val storageStatus: StateFlow<StorageStatus>
 
     private val inAppReplacementState = MutableStateFlow<InAppReplacement?>(null)
 

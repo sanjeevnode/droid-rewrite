@@ -100,3 +100,10 @@ class EncryptedJsonSerializer<T>(
  * left as it was; the next read tries again.
  */
 class StoreUnavailableException(message: String, cause: Throwable) : IOException(message, cause)
+
+/** True when this failure, or one of its causes, is a [StoreUnavailableException]. DataStore wraps it in its own IOException. */
+internal fun Throwable.isStoreUnavailable(): Boolean =
+    generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is StoreUnavailableException }
+
+/** How far down a cause chain [isStoreUnavailable] looks; a chain that loops back on itself must still end. */
+private const val MAX_CAUSE_DEPTH = 8

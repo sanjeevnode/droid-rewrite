@@ -16,8 +16,10 @@ import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.ThemeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -169,9 +171,8 @@ class EncryptedDataStoresTest {
         }
         val resets = mutableListOf<LocalStore>()
         val failing = testStores(copy, failingKeystore) { resets += it }
-        val readError = runCatching { failing.apiKeys.data.first() }.exceptionOrNull()
-        // DataStore wraps the serializer's IOException in its own ("Inoperable file").
-        assertTrue(readError.toString(), generateSequence(readError) { it.cause }.any { it is StoreUnavailableException })
+        // The read neither fails nor makes up a default: it waits for the Keystore.
+        assertNull(withTimeoutOrNull(WAIT_MILLIS) { failing.apiKeys.data.first() })
         try {
             failing.apiKeys.updateData { ApiKeys() }
             fail("A write must not replace a file that could not be read")
@@ -183,5 +184,10 @@ class EncryptedDataStoresTest {
 
         val later = testStores(copyOfStoreFiles(copy), softwareCipher(key))
         assertEquals("sk-SECRET", later.apiKeys.data.first().byProvider[Provider.OPENAI])
+    }
+
+    private companion object {
+        /** Long enough for the serializer's retries and several probes, in virtual time. */
+        const val WAIT_MILLIS = 60_000L
     }
 }

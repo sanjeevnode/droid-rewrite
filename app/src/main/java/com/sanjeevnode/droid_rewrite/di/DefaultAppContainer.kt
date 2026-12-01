@@ -6,6 +6,7 @@ import com.sanjeevnode.droid_rewrite.data.local.ModelQuirksDataSourceImpl
 import com.sanjeevnode.droid_rewrite.data.local.crypto.AesGcmCipher
 import com.sanjeevnode.droid_rewrite.data.local.crypto.AndroidKeystoreKeyProvider
 import com.sanjeevnode.droid_rewrite.data.local.datastore.EncryptedDataStores
+import com.sanjeevnode.droid_rewrite.data.local.datastore.StoreAvailability
 import com.sanjeevnode.droid_rewrite.data.remote.LlmClient
 import com.sanjeevnode.droid_rewrite.data.remote.anthropic.AnthropicClient
 import com.sanjeevnode.droid_rewrite.data.remote.gemini.GeminiClient
@@ -18,6 +19,7 @@ import com.sanjeevnode.droid_rewrite.data.repository.PersonalityRepositoryImpl
 import com.sanjeevnode.droid_rewrite.data.repository.RewriteRepositoryImpl
 import com.sanjeevnode.droid_rewrite.data.repository.SettingsRepositoryImpl
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
 import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.HistoryRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
@@ -43,12 +45,20 @@ class DefaultAppContainer(context: Context) : AppContainer() {
         storageResetState.value = false
     }
 
+    // Created up front (it is cheap) so the status can be watched before any store is opened.
+    private val storeScope = EncryptedDataStores.defaultScope()
+    private val availability = StoreAvailability(storeScope)
+
+    override val storageStatus: StateFlow<StorageStatus> = availability.status
+
     // One cipher and one set of stores per process: DataStore allows one active instance per file.
     private val stores by lazy {
         EncryptedDataStores.create(
             context = appContext,
             cipher = AesGcmCipher(AndroidKeystoreKeyProvider()),
+            scope = storeScope,
             onReset = { storageResetState.value = true },
+            availability = availability,
         )
     }
 
