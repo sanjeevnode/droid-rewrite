@@ -17,6 +17,20 @@ class OnboardingLogicTest {
     }
 
     @Test
+    fun keyboardCorrectionsOfOneWordAreNotRewrites() {
+        // Autocorrect on space replaces the word and adds the space in one edit.
+        assertFalse(TryItDetector.isRewrite("It is closed becuase", "It is closed because "))
+        // Gesture typing swaps the whole word for another suggestion.
+        assertFalse(TryItDetector.isRewrite("We need something", "We need sometimes"))
+        assertFalse(TryItDetector.isRewrite("Please acknowledgement", "Please acknowledgment "))
+    }
+
+    @Test
+    fun deletingASelectedSentenceIsNotARewrite() {
+        assertFalse(TryItDetector.isRewrite("The office will actually be closed.", "The office ."))
+    }
+
+    @Test
     fun replacingASelectionIsARewrite() {
         val before = "Hi all,\nI just wanted to let everyone know that the office is closed.\nBye."
         val after = "Hi all,\nThe office is closed.\nBye."
@@ -27,6 +41,7 @@ class OnboardingLogicTest {
     @Test
     fun shortReplacementThatSharesWordsIsStillARewrite() {
         assertTrue(TryItDetector.isRewrite("closed due to the holiday.", "closed for the holiday."))
+        assertTrue(TryItDetector.isRewrite("We utilize it.", "We make use of it."))
     }
 
     @Test
