@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -170,6 +171,18 @@ class UrlConnectionTransportTest {
             fail("Expected IOException")
         } catch (_: IOException) {
             // Expected: nothing listens on the port.
+        }
+    }
+
+    @Test
+    fun aHeaderValueThatCannotBeSentFailsWithoutRepeatingTheValue() = runBlocking {
+        try {
+            transport.get("http://127.0.0.1:9/", mapOf("x-api-key" to "sk-secret-value\n"), 2_000)
+            fail("Expected IllegalArgumentException")
+        } catch (e: IllegalArgumentException) {
+            val message = e.message.orEmpty()
+            assertTrue(message, message.contains("x-api-key"))
+            assertFalse(message, message.contains("secret"))
         }
     }
 

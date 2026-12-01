@@ -113,6 +113,20 @@ class OpenAiClientTest {
     }
 
     @Test
+    fun keyThatCannotBeSentIsInvalidKeyWithoutTheKeyAndWithoutARequest() = runTest {
+        val pasted = "sk-proj-secretsecret\n"
+
+        val rewriteError = rewriteErrorOf { client.rewrite(pasted, model, "Be plain.", "Some text", 15_000).toList() }
+        val listError = rewriteErrorOf { client.listModels("sk-proj-secr\u00e9tsecret") }
+
+        listOf(rewriteError, listError).forEach { error ->
+            assertTrue(error is RewriteError.InvalidKey)
+            assertFalse(error.detail.orEmpty(), error.detail.orEmpty().contains("secret"))
+        }
+        assertTrue(transport.requests.isEmpty())
+    }
+
+    @Test
     fun listModelsKeepsChatModelsSorted() = runTest {
         transport.enqueueGet(
             200,

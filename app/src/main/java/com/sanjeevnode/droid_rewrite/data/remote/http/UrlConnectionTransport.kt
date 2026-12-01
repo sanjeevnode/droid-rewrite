@@ -79,7 +79,14 @@ class UrlConnectionTransport(
             connectTimeout = timeoutMillis
             readTimeout = timeoutMillis
             useCaches = false
-            headers.forEach { (name, value) -> setRequestProperty(name, value) }
+            headers.forEach { (name, value) ->
+                try {
+                    setRequestProperty(name, value)
+                } catch (_: IllegalArgumentException) {
+                    // The platform's message repeats the value, which can be an API key.
+                    throw IllegalArgumentException("The value of header $name has characters that are not allowed.")
+                }
+            }
         }
 
     /** A 2xx response streaming its body from the open [connection]. */

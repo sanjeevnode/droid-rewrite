@@ -25,6 +25,7 @@ internal class ProviderHttp(private val provider: Provider, private val transpor
 
     /** GETs [url] and parses the 2xx body as a JSON object. */
     suspend fun getJson(url: String, headers: Map<String, String>, timeoutMillis: Int, apiKey: String): JSONObject {
+        checkHeaderValues(headers)
         val response = mapIo(timeoutMillis) { transport.get(url, headers, timeoutMillis) }
         if (!response.isSuccessful) {
             throw RemoteErrorMapper.fromHttp(provider, response.status, response.body, model = null, apiKey = apiKey)
@@ -37,8 +38,21 @@ internal class ProviderHttp(private val provider: Provider, private val transpor
     }
 
     /** POSTs [body] and returns the open response, whatever its status. The caller closes it. */
-    suspend fun openStream(url: String, headers: Map<String, String>, body: String, timeoutMillis: Int): StreamingResponse =
-        mapIo(timeoutMillis) { transport.postStream(url, headers, body, timeoutMillis) }
+    suspend fun openStream(url: String, headers: Map<String, String>, body: String, timeoutMillis: Int): StreamingResponse {
+        checkHeaderValues(headers)
+        return mapIo(timeoutMillis) { transport.postStream(url, headers, body, timeoutMillis) }
+    }
+
+    /**
+     * The API key is the only header value that comes from the user. A pasted key with a line break or a
+     * non-ASCII character cannot be sent, and HttpURLConnection would reject it with an exception whose message
+     * contains the key, so it fails here as [RewriteError.InvalidKey] without the value.
+     */
+    private fun checkHeaderValues(headers: Map<String, String>) {
+        if (headers.values.any { value -> value.any { it !in HEADER_VALUE_CHARS } }) {
+            throw RewriteError.InvalidKey(provider, KEY_NOT_SENDABLE, null)
+        }
+    }
 
     /**
      * Emits the text deltas of [response] to [collector] and closes the response when done, failed or
@@ -78,5 +92,9 @@ internal class ProviderHttp(private val provider: Provider, private val transpor
 
     private companion object {
         const val UNREADABLE_RESPONSE = "The server sent a response that could not be read."
+        const val KEY_NOT_SENDABLE = "The API key contains a line break or a character that is not allowed. Paste the key again."
+
+        /** Printable ASCII, the characters a header value can safely carry. */
+        val HEADER_VALUE_CHARS = ' '..'~'
     }
 }
