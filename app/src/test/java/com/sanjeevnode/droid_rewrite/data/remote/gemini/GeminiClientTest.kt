@@ -264,12 +264,70 @@ class GeminiClientTest {
         }
     }
 
+    @Test
+    fun gemmaGetsThePromptBeforeTheTextAndNoGenerationConfig() = runTest {
+        transport.enqueueStream(200, sseData(chunk("Fine")))
+
+        assertEquals(listOf("Fine"), client.rewrite(key, "gemma-3-27b-it", "Be plain.", "Some text", 30_000).toList())
+
+        val request = transport.requests.single()
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/models/gemma-3-27b-it:streamGenerateContent?alt=sse", request.url)
+        val body = body(0)
+        assertFalse(body.has("systemInstruction"))
+        assertFalse(body.has("generationConfig"))
+        val content = body.getJSONArray("contents").getJSONObject(0)
+        assertEquals("user", content.getString("role"))
+        assertEquals("Be plain.\n\nSome text", content.getJSONArray("parts").getJSONObject(0).getString("text"))
+        assertEquals(0, quirks.reads)
+        assertTrue(quirks.marked.isEmpty())
+    }
+
+    @Test
+    fun gemmaWithABlankPromptSendsOnlyTheText() = runTest {
+        transport.enqueueStream(200, sseData(chunk("Fine")))
+
+        client.rewrite(key, "gemma-3-27b-it", " ", "Some text", 30_000).toList()
+
+        val parts = body(0).getJSONArray("contents").getJSONObject(0).getJSONArray("parts")
+        assertEquals("Some text", parts.getJSONObject(0).getString("text"))
+    }
+
+    @Test
+    fun unreadableQuirksStillRewriteWithTheThinkingBudget() = runTest {
+        quirks.failure = IllegalStateException("store unavailable")
+        transport.enqueueStream(200, sseData(chunk("Fine")))
+
+        assertEquals(listOf("Fine"), rewrite())
+        assertTrue(body(0).has("generationConfig"))
+    }
+
+    @Test
+    fun unwritableQuirksStillReturnTheRetriedRewrite() = runTest {
+        transport.enqueueStream(400, budgetRejected)
+        val retry = transport.enqueueStream(200, sseData(chunk("Fine")))
+        quirks.failure = IllegalStateException("store unavailable")
+
+        assertEquals(listOf("Fine"), rewrite())
+        assertEquals(2, transport.requests.size)
+        assertEquals(1, retry.closeCount)
+    }
+
     private class FakeModelQuirks : ModelQuirksDataSource {
         val marked = mutableSetOf<String>()
+        var reads = 0
+            private set
 
-        override suspend fun rejectsThinkingBudget(model: String) = model in marked
+        /** When set, every call throws it (a broken store). */
+        var failure: Exception? = null
+
+        override suspend fun rejectsThinkingBudget(model: String): Boolean {
+            reads++
+            failure?.let { throw it }
+            return model in marked
+        }
 
         override suspend fun markRejectsThinkingBudget(model: String) {
+            failure?.let { throw it }
             marked += model
         }
     }

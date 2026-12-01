@@ -14,6 +14,7 @@ import com.sanjeevnode.droid_rewrite.data.remote.strings
 import com.sanjeevnode.droid_rewrite.data.remote.sse.SseEvent
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.json.JSONArray
@@ -25,7 +26,11 @@ import java.net.URLEncoder
  *
  * Rewrites first ask for `thinkingBudget: 0` (fast answers). Some models reject that with HTTP 400; on a 400
  * that is not a key error the request is retried once without `generationConfig`, and the model is remembered
- * in [quirks] (unless the retry fails with 400 too, which shows the config was not the problem).
+ * in [quirks] (unless the retry fails with 400 too, which shows the config was not the problem). [quirks] is a
+ * hint only: if it cannot be read or written, the rewrite goes on as if the model were not remembered.
+ *
+ * Gemma models reject `systemInstruction` ("Developer instruction is not enabled") and thinking settings, so
+ * for them the personality prompt goes before the text in the user turn and no `generationConfig` is sent.
  */
 class GeminiClient(
     transport: HttpTransport,
@@ -63,7 +68,11 @@ class GeminiClient(
     private suspend fun openRewrite(apiKey: String, model: String, system: String, text: String, timeoutMillis: Int): StreamingResponse {
         val url = "$BASE_URL/models/${encode(model)}:streamGenerateContent?alt=sse"
         val headers = headers(apiKey)
-        if (quirks.rejectsThinkingBudget(model)) {
+        if (model.startsWith(GEMMA_PREFIX)) {
+            val body = requestBody(system, text, thinkingBudget = false, systemInstruction = false)
+            return http.openStream(url, headers, body, timeoutMillis)
+        }
+        if (rememberedAsRejectingThinkingBudget(model)) {
             return http.openStream(url, headers, requestBody(system, text, thinkingBudget = false), timeoutMillis)
         }
         val first = http.openStream(url, headers, requestBody(system, text, thinkingBudget = true), timeoutMillis)
@@ -72,12 +81,31 @@ class GeminiClient(
         first.close()
         val retry = http.openStream(url, headers, requestBody(system, text, thinkingBudget = false), timeoutMillis)
         try {
-            if (retry.status != 400) quirks.markRejectsThinkingBudget(model)
+            if (retry.status != 400) rememberRejectsThinkingBudget(model)
         } catch (e: Throwable) {
             retry.close()
             throw e
         }
         return retry
+    }
+
+    private suspend fun rememberedAsRejectingThinkingBudget(model: String): Boolean =
+        try {
+            quirks.rejectsThinkingBudget(model)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+
+    private suspend fun rememberRejectsThinkingBudget(model: String) {
+        try {
+            quirks.markRejectsThinkingBudget(model)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Not remembered: the next rewrite with this model costs one extra request, nothing more.
+        }
     }
 
     /** The text of one stream chunk; throws for a blocked prompt or response and for error chunks. */
@@ -101,10 +129,21 @@ class GeminiClient(
         return text
     }
 
-    private fun requestBody(system: String, text: String, thinkingBudget: Boolean): String {
+    /**
+     * The request body. With [systemInstruction] the prompt goes in `systemInstruction`; without it, it goes
+     * before the text in the user turn, separated by a blank line. A blank prompt is left out either way.
+     */
+    private fun requestBody(system: String, text: String, thinkingBudget: Boolean, systemInstruction: Boolean = true): String {
         val body = JSONObject()
-        if (system.isNotBlank()) body.put("systemInstruction", JSONObject().put("parts", textParts(system)))
-        body.put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", textParts(text))))
+        val userText = when {
+            system.isBlank() -> text
+            systemInstruction -> {
+                body.put("systemInstruction", JSONObject().put("parts", textParts(system)))
+                text
+            }
+            else -> "$system\n\n$text"
+        }
+        body.put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", textParts(userText))))
         if (thinkingBudget) {
             body.put("generationConfig", JSONObject().put("thinkingConfig", JSONObject().put("thinkingBudget", 0)))
         }
@@ -121,6 +160,7 @@ class GeminiClient(
         const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
         const val MODELS_URL = "$BASE_URL/models?pageSize=1000"
         const val API_KEY_HEADER = "x-goog-api-key"
+        private const val GEMMA_PREFIX = "gemma-"
         private const val MAX_PAGES = 20
 
         /** Finish reasons that mean Gemini withheld the output (safety and policy filters). */
