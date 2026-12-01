@@ -10,6 +10,7 @@ internal object HomePreviewData {
     private const val NOW = 1_780_000_000_000L
     private const val MINUTE = 60_000L
     private const val PREVIEW_MODEL = "gemini-3.8-flash"
+    private const val SUGGESTED_MODEL = "gemini-3.8-flash-lite"
 
     val actions: HomeActions = object : HomeActions {
         override fun selectProvider(provider: Provider) = Unit
@@ -41,7 +42,7 @@ internal object HomePreviewData {
             personalityName = DefaultPersonalities.plainEnglish.name,
             personalityIcon = DefaultPersonalities.plainEnglish.icon,
             provider = Provider.ANTHROPIC,
-            model = "claude-opus-5-5",
+            model = "claude-sonnet-5-5",
             timestampMillis = NOW - 90 * MINUTE,
         ),
     )
@@ -51,7 +52,10 @@ internal object HomePreviewData {
         setup = ActiveSetup(Provider.GEMINI, PREVIEW_MODEL, "Gemini 3.8 Flash", DefaultPersonalities.plainEnglish, hasKey = true),
         activeProvider = Provider.GEMINI,
         configuredProviders = setOf(Provider.GEMINI, Provider.ANTHROPIC),
-        modelsByProvider = mapOf(Provider.GEMINI to listOf(PREVIEW_MODEL, "gemini-3.5-pro")),
+        modelsByProvider = mapOf(
+            Provider.GEMINI to listOf(PREVIEW_MODEL, SUGGESTED_MODEL, "gemini-3.8-pro"),
+            Provider.ANTHROPIC to listOf("claude-haiku-5-5", "claude-sonnet-5-5"),
+        ),
         selectedModels = mapOf(Provider.GEMINI to PREVIEW_MODEL),
         personalities = DefaultPersonalities.initial,
         history = history,
@@ -66,7 +70,7 @@ internal object HomePreviewData {
             modelDisplayName = null,
             personality = DefaultPersonalities.plainEnglish,
             hasKey = true,
-            suggestedModel = PREVIEW_MODEL,
+            suggestedModel = SUGGESTED_MODEL,
         ),
         selectedModels = emptyMap(),
     )

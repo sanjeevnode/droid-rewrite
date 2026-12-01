@@ -208,7 +208,7 @@ private fun CompareBody(diff: WordDiffResult?) {
     }
 }
 
-/** The straight progress bar and the status line ("Rewriting with Gemini 3.5 Flash · Plain English"), read politely. */
+/** The straight progress bar and the status line ("Rewriting with Gemini 3.8 Flash · Plain English"), read politely. */
 @Composable
 private fun LoadingStatus(state: RewriteUiState.Loading) {
     val personality = state.personality

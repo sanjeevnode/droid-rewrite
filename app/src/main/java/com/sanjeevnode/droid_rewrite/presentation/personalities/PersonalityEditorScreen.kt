@@ -377,10 +377,10 @@ private val previewState = PersonalityEditorUiState(
     loading = false,
     isNew = false,
     builtIn = true,
-    draft = EditorDraft.from(DefaultPersonalities.plainEnglish).copy(providerOverride = Provider.ANTHROPIC, modelOverride = "claude-opus-5-5"),
+    draft = EditorDraft.from(DefaultPersonalities.plainEnglish).copy(providerOverride = Provider.ANTHROPIC, modelOverride = "claude-sonnet-5-5"),
     baseline = EditorDraft.from(DefaultPersonalities.plainEnglish),
-    modelsByProvider = mapOf(Provider.ANTHROPIC to listOf("claude-fable-5-2", "claude-opus-5-5")),
-    test = SampleTest.Done("The meeting tomorrow is at 3 PM, not 10 AM. Many people cannot come in the morning. Please bring your slides.", "Claude Opus 5.5"),
+    modelsByProvider = mapOf(Provider.ANTHROPIC to listOf("claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5")),
+    test = SampleTest.Done("The meeting tomorrow is at 3 PM, not 10 AM. Many people cannot come in the morning. Please bring your slides.", "Claude Sonnet 5.5"),
 )
 
 @Composable

@@ -43,7 +43,7 @@ sealed interface RewriteUiState {
         val showReadOnlyNote: Boolean
     }
 
-    /** Waiting for the first words. [modelDisplayName] ("Gemini 3.5 Flash") is known once the request starts. */
+    /** Waiting for the first words. [modelDisplayName] ("Gemini 3.8 Flash") is known once the request starts. */
     data class Loading(
         override val original: String,
         override val personality: Personality?,

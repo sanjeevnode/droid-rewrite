@@ -117,7 +117,7 @@ private fun HistoryItemPreview() = PreviewSurface {
         personalityName = "Professional",
         personalityIcon = "work",
         provider = Provider.GEMINI,
-        model = "gemini-3.5-flash",
+        model = "gemini-3.8-flash",
         timestampMillis = PREVIEW_NOW - 5 * DateUtils.MINUTE_IN_MILLIS,
     )
     HistoryItem(entry, expanded = false, onToggle = {}, onCopyOriginal = {}, onCopyResult = {}, Modifier.fillMaxWidth(), PREVIEW_NOW)

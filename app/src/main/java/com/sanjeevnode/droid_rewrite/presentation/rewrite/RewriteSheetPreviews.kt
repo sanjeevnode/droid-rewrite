@@ -65,7 +65,7 @@ private fun result(editable: Boolean = true, streaming: Boolean = false, note: B
         text = if (streaming) RESULT.take(RESULT.length / 2) else RESULT,
         streaming = streaming,
         personality = plainEnglish,
-        modelId = "gemini-3.5-flash",
+        modelId = "gemini-3.8-flash-lite",
         personalities = personalities,
         editable = editable,
         showReadOnlyNote = note,
@@ -85,7 +85,7 @@ private fun LoadingPreview() = SheetPreviewSurface(
     RewriteUiState.Loading(
         original = ORIGINAL,
         personality = plainEnglish,
-        modelDisplayName = "Gemini 3.5 Flash",
+        modelDisplayName = "Gemini 3.8 Flash Lite",
         personalities = personalities,
         editable = true,
         showReadOnlyNote = false,
@@ -118,7 +118,7 @@ private fun ErrorPreview() = SheetPreviewSurface(
         copy = ErrorCopy(
             title = UiText.Res(R.string.rewrite_error_overloaded_title, listOf("Gemini")),
             message = UiText.Res(R.string.rewrite_error_overloaded_message),
-            details = "HTTP 503 · gemini-3.5-flash\nThe model is overloaded. Please try again later.",
+            details = "HTTP 503 · gemini-3.8-flash-lite\nThe model is overloaded. Please try again later.",
         ),
     ),
 )

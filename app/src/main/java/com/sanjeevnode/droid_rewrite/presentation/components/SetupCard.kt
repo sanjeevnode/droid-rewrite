@@ -113,7 +113,7 @@ private val ROW_HEIGHT = 72.dp
 private fun SetupCardPreview() = PreviewSurface {
     SetupCard(
         provider = Provider.GEMINI,
-        modelId = "gemini-3.5-flash",
+        modelId = "gemini-3.8-flash-lite",
         personalityName = DefaultPersonalities.plainEnglish.name,
         personalityIcon = DefaultPersonalities.plainEnglish.icon,
         onProviderClick = {},

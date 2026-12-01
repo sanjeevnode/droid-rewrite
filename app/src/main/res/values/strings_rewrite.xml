@@ -6,7 +6,7 @@
     <string name="rewrite_title_working">Rewriting</string>
     <string name="rewrite_title_done">Rewritten</string>
 
-    <!-- Loading status line: "Rewriting with Gemini 3.5 Flash · Plain English (STE)" -->
+    <!-- Loading status line: "Rewriting with Gemini 3.8 Flash · Plain English (STE)" -->
     <string name="rewrite_status">Rewriting with %1$s · %2$s</string>
     <string name="rewrite_status_starting">Getting ready…</string>
 
