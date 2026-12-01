@@ -159,7 +159,7 @@ class UnavailableStorageTest {
 
         assertEquals(StorageStatus.UNAVAILABLE, c.storageStatus.value)
         assertEquals(LocalStore.entries.toSet() - LocalStore.MODEL_QUIRKS, availability.unavailable.value)
-        assertEquals(MainUiState.StorageUnavailable(ThemeMode.SYSTEM, matchWallpaperColors = false, reset = StorageResetState.Idle), main.uiState.value)
+        assertEquals(MainUiState.StorageUnavailable(reset = StorageResetState.Idle, app = null), main.uiState.value)
         assertTrue(home.uiState.value.loading)
         assertTrue(personalities.uiState.value.loading)
         assertTrue(editor.uiState.value.loading)

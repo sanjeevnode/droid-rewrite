@@ -33,14 +33,12 @@ sealed interface MainUiState {
     ) : MainUiState
 
     /**
-     * Saved data cannot be opened: the full-screen notice with "Reset app data" instead of navigation. The theme is
-     * the user's when the settings could be read before, else the system's.
+     * Saved data cannot be opened: the full-screen notice with "Reset app data", over [app], the app as the settings
+     * read so far describe it (null when they have not been read). The app stays composed under the notice, so
+     * whatever the user was doing (an unsaved personality, onboarding's progress) is still there when it goes. The
+     * theme is [app]'s, else the system's.
      */
-    data class StorageUnavailable(
-        val themeMode: ThemeMode,
-        val matchWallpaperColors: Boolean,
-        val reset: StorageResetState,
-    ) : MainUiState
+    data class StorageUnavailable(val reset: StorageResetState, val app: Ready?) : MainUiState
 
     companion object {
         /**
@@ -49,17 +47,12 @@ sealed interface MainUiState {
          * back to onboarding. A settings read that failed for another reason shows the notice too.
          */
         internal fun of(settings: SettingsRead, storage: StorageStatus, reset: StorageResetState): MainUiState {
-            val loaded = (settings as? SettingsRead.Loaded)?.settings
+            val app = (settings as? SettingsRead.Loaded)?.settings?.let { Ready(it.themeMode, it.matchWallpaperColors, it.onboardingCompleted) }
             val blocked = storage == StorageStatus.UNAVAILABLE || settings == SettingsRead.Failed ||
                 reset == StorageResetState.Resetting || reset == StorageResetState.Done
             return when {
-                blocked -> StorageUnavailable(
-                    themeMode = loaded?.themeMode ?: ThemeMode.SYSTEM,
-                    matchWallpaperColors = loaded?.matchWallpaperColors ?: false,
-                    reset = reset,
-                )
-                loaded == null -> Loading
-                else -> Ready(loaded.themeMode, loaded.matchWallpaperColors, loaded.onboardingCompleted)
+                blocked -> StorageUnavailable(reset = reset, app = app)
+                else -> app ?: Loading
             }
         }
     }

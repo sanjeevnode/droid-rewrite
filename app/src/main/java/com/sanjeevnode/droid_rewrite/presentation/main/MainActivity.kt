@@ -19,8 +19,8 @@ import com.sanjeevnode.droid_rewrite.presentation.navigation.MainIntentExtras
  *
  * The first frame waits until settings are loaded so the app never flashes the wrong theme. A launch intent
  * with [MainIntentExtras.OPEN] = [MainIntentExtras.OPEN_SETTINGS] (for example "Settings" on the rewrite
- * sheet's error) opens the Settings tab, in [onCreate] and in [onNewIntent]. While saved data cannot be opened it
- * shows a notice instead, whose "Reset app data" ends by restarting the app ([restartApp]).
+ * sheet's error) opens the Settings tab, in [onCreate] and in [onNewIntent]. While saved data cannot be opened a
+ * notice covers the app, whose "Reset app data" ends by restarting the app ([restartApp]).
  */
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels {

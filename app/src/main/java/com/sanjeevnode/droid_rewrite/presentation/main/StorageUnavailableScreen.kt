@@ -48,8 +48,8 @@ internal object StorageUnavailableTags {
 }
 
 /**
- * The full screen shown instead of the app while saved data cannot be opened: what happened, that nothing was
- * deleted, and "Reset app data" as the last resort. The reset asks first; [onReset] runs once the user confirms.
+ * The full screen shown over the app while saved data cannot be opened: what happened, that nothing was deleted,
+ * and "Reset app data" as the last resort. The reset asks first; [onReset] runs once the user confirms.
  */
 @Composable
 internal fun StorageUnavailableScreen(reset: StorageResetState, onReset: () -> Unit, modifier: Modifier = Modifier) {

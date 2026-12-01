@@ -43,8 +43,11 @@ class MainViewModelTest {
         override suspend fun update(transform: (AppSettings) -> AppSettings) = Unit
     }
 
-    private fun unavailable(themeMode: ThemeMode = ThemeMode.SYSTEM, reset: StorageResetState = StorageResetState.Idle) =
-        MainUiState.StorageUnavailable(themeMode, matchWallpaperColors = false, reset = reset)
+    private fun unavailable(app: MainUiState.Ready? = null, reset: StorageResetState = StorageResetState.Idle) =
+        MainUiState.StorageUnavailable(reset = reset, app = app)
+
+    /** The app as default settings describe it: a first run, in the system's theme. */
+    private val firstRun = MainUiState.Ready(ThemeMode.SYSTEM, matchWallpaperColors = false, onboardingCompleted = false)
 
     @Test
     fun isLoadingUntilSettingsArrive() = runTest {
@@ -98,11 +101,14 @@ class MainViewModelTest {
         val settings = FakeSettingsRepository(AppSettings(themeMode = ThemeMode.DARK, onboardingCompleted = true))
         val vm = viewModel(settings)
 
+        val app = MainUiState.Ready(ThemeMode.DARK, matchWallpaperColors = false, onboardingCompleted = true)
+
         storageStatus.value = StorageStatus.UNAVAILABLE
-        assertEquals(unavailable(ThemeMode.DARK), vm.uiState.value)
+        // The notice covers the app as the settings describe it, so the app stays under it.
+        assertEquals(unavailable(app), vm.uiState.value)
 
         storageStatus.value = StorageStatus.AVAILABLE
-        assertEquals(MainUiState.Ready(ThemeMode.DARK, matchWallpaperColors = false, onboardingCompleted = true), vm.uiState.value)
+        assertEquals(app, vm.uiState.value)
     }
 
     @Test
@@ -126,11 +132,11 @@ class MainViewModelTest {
         vm.resetAppData()
         storageStatus.value = StorageStatus.AVAILABLE
 
-        assertEquals(unavailable(reset = StorageResetState.Resetting), vm.uiState.value)
+        assertEquals(unavailable(firstRun, reset = StorageResetState.Resetting), vm.uiState.value)
         gate.complete(Unit)
         runCurrent()
         assertEquals(1, resetter.resets)
-        assertEquals(unavailable(reset = StorageResetState.Done), vm.uiState.value)
+        assertEquals(unavailable(firstRun, reset = StorageResetState.Done), vm.uiState.value)
     }
 
     @Test
