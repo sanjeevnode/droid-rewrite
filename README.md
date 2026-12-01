@@ -140,7 +140,8 @@ request.
 A push to the **`release/prod`** branch also does two more things:
 
 - it builds the APK, signed with your keystore;
-- it publishes a GitHub release named `v1.0.<run number>`, with the APK attached.
+- it publishes a GitHub release named `Rewrite 1.0.<run number>` (tag `v1.0.<run number>`), with the APK and its
+  SHA-256 checksum attached.
 
 ### Create the signing keystore (once)
 
