@@ -10,9 +10,15 @@ import kotlinx.coroutines.flow.update
 class FakeHistoryRepository : HistoryRepository {
     private val state = MutableStateFlow<List<HistoryEntry>>(emptyList())
 
+    /** When set, [add] throws it and stores nothing. */
+    var failure: Throwable? = null
+
     override val entries: StateFlow<List<HistoryEntry>> = state
 
-    override suspend fun add(entry: HistoryEntry) = state.update { (listOf(entry) + it).take(HistoryEntry.MAX_ENTRIES) }
+    override suspend fun add(entry: HistoryEntry) {
+        failure?.let { throw it }
+        state.update { (listOf(entry) + it).take(HistoryEntry.MAX_ENTRIES) }
+    }
 
     override suspend fun clear() {
         state.value = emptyList()

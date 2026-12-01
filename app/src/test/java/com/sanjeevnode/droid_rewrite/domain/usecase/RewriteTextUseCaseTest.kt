@@ -176,6 +176,27 @@ class RewriteTextUseCaseTest {
     }
 
     @Test
+    fun modelOverrideAppliesWithoutProviderOverride() = runTest {
+        personalities.upsert(professional.copy(modelOverride = "gemini-2.5-pro"))
+
+        val started = useCase("text", personalityId = professional.id).toList().first() as RewriteProgress.Started
+
+        assertEquals(Provider.GEMINI, started.provider)
+        assertEquals("gemini-2.5-pro", started.model)
+        assertEquals("gemini-2.5-pro", lastRequest.model)
+        assertEquals("gemini-key", lastRequest.apiKey)
+    }
+
+    @Test
+    fun blankModelOverrideCountsAsNone() = runTest {
+        personalities.upsert(professional.copy(modelOverride = " "))
+
+        useCase("text", personalityId = professional.id).toList()
+
+        assertEquals("gemini-3.5-flash", lastRequest.model)
+    }
+
+    @Test
     fun selectedModelWinsOverCachedDefault() = runTest {
         models.setCached(Provider.GEMINI, listOf("gemini-2.5-flash", "gemini-9-flash"))
 
@@ -335,6 +356,17 @@ class RewriteTextUseCaseTest {
 
         assertEquals(RewriteProgress.Completed("Hello world."), emissions.last())
         assertTrue(history.entries.value.isEmpty())
+    }
+
+    @Test
+    fun historyErrorPropagatesBeforeCompleted() = runTest {
+        val failure = IllegalStateException("disk full")
+        history.failure = failure
+
+        val outcome = useCase("text").outcome()
+
+        assertSame(failure, outcome.error)
+        assertTrue(outcome.emissions.none { it is RewriteProgress.Completed })
     }
 
     @Test
