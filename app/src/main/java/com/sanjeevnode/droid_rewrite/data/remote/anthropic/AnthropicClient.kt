@@ -80,7 +80,8 @@ class AnthropicClient(
         const val API_KEY_HEADER = "x-api-key"
         const val VERSION_HEADER = "anthropic-version"
         const val API_VERSION = "2023-06-01"
-        const val MAX_TOKENS = 8192
+        /** Fits every Claude model's output limit (older ones allow 4096); about 3,000 words is plenty for a rewrite. */
+        const val MAX_TOKENS = 4096
         private const val MAX_PAGES = 20
     }
 }

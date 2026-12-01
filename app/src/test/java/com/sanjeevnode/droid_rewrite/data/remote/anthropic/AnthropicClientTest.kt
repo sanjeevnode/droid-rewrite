@@ -62,7 +62,7 @@ class AnthropicClientTest {
         assertEquals(60_000, request.timeoutMillis)
         val body = JSONObject(request.body.orEmpty())
         assertEquals(model, body.getString("model"))
-        assertEquals(8192, body.getInt("max_tokens"))
+        assertEquals(4096, body.getInt("max_tokens"))
         assertEquals("Be plain.", body.getString("system"))
         assertTrue(body.getBoolean("stream"))
         val messages = body.getJSONArray("messages")
