@@ -1,0 +1,328 @@
+package com.sanjeevnode.droid_rewrite.presentation.settings
+
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeHistoryRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
+import com.sanjeevnode.droid_rewrite.domain.model.HistoryEntry
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.model.ThemeMode
+import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
+import com.sanjeevnode.droid_rewrite.domain.text.DefaultModelSelector
+import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
+import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    private val geminiModels = listOf("gemini-3.8-flash", "gemini-3.8-pro", "gemma-4-27b-it")
+
+    private val settings = FakeSettingsRepository()
+    private val keys = FakeApiKeyRepository()
+    private val models = FakeModelRepository(remote = mapOf(Provider.GEMINI to geminiModels))
+    private val history = FakeHistoryRepository()
+
+    private fun viewModel(modelRepository: ModelRepository = models) = SettingsViewModel(
+        settings = settings,
+        apiKeys = keys,
+        models = modelRepository,
+        history = history,
+        testApiKey = TestApiKeyUseCase(settings, keys, modelRepository),
+        loadModels = RefreshModelsUseCase(settings, keys, modelRepository),
+    )
+
+    /** Keeps the WhileSubscribed state running for the test. */
+    private fun TestScope.observe(vm: SettingsViewModel) {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+    }
+
+    private fun SettingsViewModel.card(provider: Provider) = state.value.providers.first { it.provider == provider }
+
+    @Test
+    fun stateReflectsSettingsAndExpandsTheActiveProvider() = runTest {
+        settings.update { it.copy(activeProvider = Provider.OPENAI, timeoutSeconds = 60, themeMode = ThemeMode.LIGHT) }
+        keys.setKey(Provider.ANTHROPIC, "sk-ant-saved")
+        val vm = viewModel()
+        observe(vm)
+
+        val state = vm.state.value
+        assertTrue(state.loaded)
+        assertEquals(60, state.timeoutSeconds)
+        assertEquals(ThemeMode.LIGHT, state.themeMode)
+        assertEquals(listOf(Provider.OPENAI), state.providers.filter { it.expanded }.map { it.provider })
+        assertEquals(ProviderTag.Active, vm.card(Provider.OPENAI).tag)
+        assertEquals(ProviderTag.KeySaved, vm.card(Provider.ANTHROPIC).tag)
+        assertEquals(ProviderTag.NoKey, vm.card(Provider.GEMINI).tag)
+    }
+
+    @Test
+    fun savedKeyFillsTheFieldWithoutBeingUnsaved() = runTest {
+        keys.setKey(Provider.GEMINI, "AIza-saved")
+        val vm = viewModel()
+        observe(vm)
+
+        val gemini = vm.card(Provider.GEMINI)
+        assertEquals("AIza-saved", gemini.keyDraft)
+        assertTrue(gemini.hasKey)
+        assertFalse(gemini.keyUnsaved)
+    }
+
+    @Test
+    fun cardStateNeverPrintsTheKey() = runTest {
+        keys.setKey(Provider.GEMINI, "AIza-secret-key")
+        val vm = viewModel()
+        observe(vm)
+
+        assertFalse(vm.state.value.toString().contains("AIza-secret-key"))
+    }
+
+    @Test
+    fun togglesPersist() = runTest {
+        val vm = viewModel()
+        observe(vm)
+
+        vm.setAskEachTime(true)
+        vm.setAutoReplace(true)
+        vm.setHistoryEnabled(false)
+        vm.setMatchWallpaperColors(true)
+
+        val saved = settings.current
+        assertTrue(saved.askEachTime)
+        assertTrue(saved.autoReplace)
+        assertFalse(saved.historyEnabled)
+        assertTrue(saved.matchWallpaperColors)
+        assertTrue(vm.state.value.askEachTime)
+        assertFalse(vm.state.value.historyEnabled)
+    }
+
+    @Test
+    fun timeoutAcceptsOnlyTheOfferedChoices() = runTest {
+        val vm = viewModel()
+        observe(vm)
+
+        vm.setTimeout(90)
+        assertEquals(90, settings.current.timeoutSeconds)
+
+        vm.setTimeout(45)
+        assertEquals(90, settings.current.timeoutSeconds)
+        assertEquals(AppSettings.TIMEOUT_CHOICES, vm.state.value.timeoutChoices)
+    }
+
+    @Test
+    fun themeModeIsSaved() = runTest {
+        val vm = viewModel()
+        observe(vm)
+
+        vm.setThemeMode(ThemeMode.DARK)
+
+        assertEquals(ThemeMode.DARK, settings.current.themeMode)
+        assertEquals(ThemeMode.DARK, vm.state.value.themeMode)
+    }
+
+    @Test
+    fun toggleExpandedOpensAndClosesCards() = runTest {
+        val vm = viewModel()
+        observe(vm)
+
+        vm.toggleExpanded(Provider.ANTHROPIC)
+        vm.toggleExpanded(Provider.GEMINI)
+
+        assertTrue(vm.card(Provider.ANTHROPIC).expanded)
+        assertFalse(vm.card(Provider.GEMINI).expanded)
+    }
+
+    @Test
+    fun validKeyIsTestedSavedAndConfirmed() = runTest {
+        val gated = GatedModelRepository(models)
+        val vm = viewModel(gated)
+        observe(vm)
+
+        vm.onKeyChange(Provider.GEMINI, "  AIza-new  ")
+        assertTrue(vm.card(Provider.GEMINI).keyUnsaved)
+        vm.testKey(Provider.GEMINI)
+        assertEquals(KeyTestState.Testing, vm.card(Provider.GEMINI).keyTest)
+        assertFalse(vm.card(Provider.GEMINI).canTestKey)
+
+        gated.open()
+        advanceUntilIdle()
+
+        val gemini = vm.card(Provider.GEMINI)
+        assertEquals(KeyTestState.Valid(geminiModels.size), gemini.keyTest)
+        assertEquals("AIza-new", gemini.keyDraft)
+        assertFalse(gemini.keyUnsaved)
+        assertTrue(gemini.hasKey)
+        assertEquals("AIza-new", keys.savedKey(Provider.GEMINI))
+        assertEquals(geminiModels, gemini.models)
+        assertEquals(KeyFeedback.Accepted, vm.keyFeedback.first())
+    }
+
+    @Test
+    fun invalidKeyIsRejectedAndNotSaved() = runTest {
+        val rejection = RewriteError.InvalidKey(Provider.GEMINI, "API key not valid", 400)
+        models.failure = rejection
+        val vm = viewModel()
+        observe(vm)
+
+        vm.onKeyChange(Provider.GEMINI, "AIza-wrong")
+        vm.testKey(Provider.GEMINI)
+
+        val gemini = vm.card(Provider.GEMINI)
+        assertEquals(KeyTestState.Invalid(rejection), gemini.keyTest)
+        assertFalse(gemini.hasKey)
+        assertNull(keys.savedKey(Provider.GEMINI))
+        assertEquals(KeyFeedback.Rejected, vm.keyFeedback.first())
+    }
+
+    @Test
+    fun unexpectedFailureIsInvalidWithoutCause() = runTest {
+        models.failure = IllegalStateException("boom")
+        val vm = viewModel()
+        observe(vm)
+
+        vm.onKeyChange(Provider.GEMINI, "AIza-key")
+        vm.testKey(Provider.GEMINI)
+
+        assertEquals(KeyTestState.Invalid(null), vm.card(Provider.GEMINI).keyTest)
+    }
+
+    @Test
+    fun editingAfterATestClearsTheResult() = runTest {
+        val vm = viewModel()
+        observe(vm)
+        vm.onKeyChange(Provider.GEMINI, "AIza-new")
+        vm.testKey(Provider.GEMINI)
+
+        vm.onKeyChange(Provider.GEMINI, "AIza-newer")
+
+        val gemini = vm.card(Provider.GEMINI)
+        assertEquals(KeyTestState.Idle, gemini.keyTest)
+        assertTrue(gemini.keyUnsaved)
+        assertEquals("AIza-new", keys.savedKey(Provider.GEMINI))
+    }
+
+    @Test
+    fun pasteFillsTheFieldTrimmedAndIgnoresAnEmptyClipboard() = runTest {
+        val vm = viewModel()
+        observe(vm)
+
+        vm.pasteKey(Provider.OPENAI, null)
+        vm.pasteKey(Provider.OPENAI, "   ")
+        assertEquals("", vm.card(Provider.OPENAI).keyDraft)
+
+        vm.pasteKey(Provider.OPENAI, "  sk-pasted\n")
+        assertEquals("sk-pasted", vm.card(Provider.OPENAI).keyDraft)
+    }
+
+    @Test
+    fun removeKeyDeletesItAndEmptiesTheField() = runTest {
+        keys.setKey(Provider.ANTHROPIC, "sk-ant-saved")
+        val vm = viewModel()
+        observe(vm)
+
+        vm.removeKey(Provider.ANTHROPIC)
+
+        val anthropic = vm.card(Provider.ANTHROPIC)
+        assertNull(keys.savedKey(Provider.ANTHROPIC))
+        assertFalse(anthropic.hasKey)
+        assertEquals("", anthropic.keyDraft)
+        assertEquals(ProviderTag.NoKey, anthropic.tag)
+    }
+
+    @Test
+    fun refreshModelsLoadsTheListAndPicksTheDefault() = runTest {
+        keys.setKey(Provider.GEMINI, "AIza-saved")
+        val vm = viewModel()
+        observe(vm)
+
+        vm.refreshModels(Provider.GEMINI)
+
+        val gemini = vm.card(Provider.GEMINI)
+        assertEquals(geminiModels, gemini.models)
+        assertFalse(gemini.modelsLoading)
+        assertNull(gemini.modelsError)
+        val default = DefaultModelSelector.choose(Provider.GEMINI, geminiModels)
+        assertEquals(default, gemini.selectedModel)
+        assertEquals(default, settings.current.selectedModels[Provider.GEMINI])
+    }
+
+    @Test
+    fun refreshModelsErrorIsShownInline() = runTest {
+        keys.setKey(Provider.GEMINI, "AIza-saved")
+        models.setCached(Provider.GEMINI, geminiModels)
+        val failure = RewriteError.Network(Provider.GEMINI, "timeout")
+        models.failure = failure
+        val vm = viewModel()
+        observe(vm)
+
+        vm.refreshModels(Provider.GEMINI)
+
+        val gemini = vm.card(Provider.GEMINI)
+        assertEquals(Failure(failure), gemini.modelsError)
+        assertFalse(gemini.modelsLoading)
+        assertEquals(geminiModels, gemini.models)
+    }
+
+    @Test
+    fun refreshModelsWithoutAKeyAsksForOne() = runTest {
+        val vm = viewModel()
+        observe(vm)
+
+        vm.refreshModels(Provider.OPENAI)
+
+        assertEquals(Failure(RewriteError.MissingKey(Provider.OPENAI)), vm.card(Provider.OPENAI).modelsError)
+    }
+
+    @Test
+    fun selectModelIsSavedForThatProvider() = runTest {
+        val vm = viewModel()
+        observe(vm)
+
+        vm.selectModel(Provider.GEMINI, "gemini-3.8-flash")
+
+        assertEquals(mapOf(Provider.GEMINI to "gemini-3.8-flash"), settings.current.selectedModels)
+        assertEquals("gemini-3.8-flash", vm.card(Provider.GEMINI).selectedModel)
+    }
+
+    @Test
+    fun useProviderMakesItActive() = runTest {
+        val vm = viewModel()
+        observe(vm)
+
+        vm.useProvider(Provider.ANTHROPIC)
+
+        assertEquals(Provider.ANTHROPIC, settings.current.activeProvider)
+        assertTrue(vm.card(Provider.ANTHROPIC).active)
+        assertFalse(vm.card(Provider.GEMINI).active)
+    }
+
+    @Test
+    fun clearHistoryEmptiesIt() = runTest {
+        history.add(
+            HistoryEntry("1", "Original text", "Result text", "Plain English (STE)", "article", Provider.GEMINI, "gemini-3.8-pro", 1L),
+        )
+        val vm = viewModel()
+        observe(vm)
+        assertFalse(vm.state.value.historyEmpty)
+
+        vm.clearHistory()
+
+        assertTrue(history.entries.value.isEmpty())
+        assertTrue(vm.state.value.historyEmpty)
+    }
+}
