@@ -262,6 +262,32 @@ class RewriteViewModelTest {
     }
 
     @Test
+    fun replaceKeepsTheWhitespaceAroundTheSelection() = runTest {
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+        viewModel.start(editable("hello world \n"))
+        advanceUntilIdle()
+
+        viewModel.replace()
+
+        assertEquals(RewriteEffect.Finish("Hello world. \n"), effects.last())
+        // What the sheet shows, copies and saves stays trimmed.
+        assertEquals("Hello world.", (viewModel.state.value as RewriteUiState.Result).text)
+    }
+
+    @Test
+    fun autoReplaceKeepsTheWhitespaceAroundTheSelectionToo() = runTest {
+        settings.update { it.copy(autoReplace = true) }
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+
+        viewModel.start(editable("hello world "))
+        advanceUntilIdle()
+
+        assertEquals(listOf(RewriteEffect.Finish("Hello world. ")), effects)
+    }
+
+    @Test
     fun replaceWaitsForTheCompleteText() = runTest {
         rewrite.stream = HangingStream("Hel")::flow
         val viewModel = viewModel()

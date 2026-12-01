@@ -6,6 +6,7 @@ import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Personality
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.text.SelectionReplacement
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiff
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiffResult
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteProgress
@@ -135,7 +136,7 @@ class RewriteViewModel(
 
     override fun replace() {
         val current = mutableState.value as? RewriteUiState.Result ?: return
-        if (current.editable && !current.streaming) finish(current.text)
+        if (current.editable && !current.streaming) replaceWith(current.text)
     }
 
     override fun copy() {
@@ -220,7 +221,7 @@ class RewriteViewModel(
     private fun complete(result: RewriteUiState.Result) {
         mutableState.value = result
         if (autoReplace && result.editable) {
-            finish(result.text)
+            replaceWith(result.text)
         } else {
             effectChannel.trySend(RewriteEffect.Succeeded)
         }
@@ -247,7 +248,11 @@ class RewriteViewModel(
     private fun setDiff(text: String, diff: WordDiffResult) =
         mutableState.update { if (it is RewriteUiState.Result && it.text == text) it.copy(diff = diff) else it }
 
-    private fun finish(result: String) = close(RewriteEffect.Finish(result))
+    /**
+     * Sends [result] back in place of the selection, with the selection's own leading and trailing whitespace,
+     * so the rewrite does not run into the next word or paragraph. Copy, Share and history keep the trimmed text.
+     */
+    private fun replaceWith(result: String) = close(RewriteEffect.Finish(SelectionReplacement.of(original, result)))
 
     /** Ends the sheet once: cancels any work and sends [effect]; everything after it is ignored. */
     private fun close(effect: RewriteEffect.Close) {
