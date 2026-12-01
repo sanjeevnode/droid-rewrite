@@ -162,6 +162,14 @@ internal fun ProviderStep(state: OnboardingUiState, actions: OnboardingActions) 
                 )
             }
         }
+        if (state.keyDraft.isNotBlank() && state.keyTest == KeyTestState.Idle) {
+            // Only a tested key is saved; say so before the user moves on with an untested one.
+            Text(
+                text = stringResource(R.string.settings_key_unsaved),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Text(
             text = stringResource(R.string.onboarding_key_privacy, provider.company),
             style = MaterialTheme.typography.bodySmall,

@@ -1,11 +1,13 @@
 package com.sanjeevnode.droid_rewrite.presentation.onboarding
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -122,6 +124,7 @@ class OnboardingScreenTest {
 
         compose.onNodeWithText("Anthropic").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("sk-ant-key")
+        compose.onNodeWithText("Not saved yet. Test the key to save it.").assertExists()
         compose.onNodeWithText("Test key").performScrollTo().performClick()
 
         compose.waitUntil(timeoutMillis = 5_000) {
@@ -129,6 +132,7 @@ class OnboardingScreenTest {
         }
         assertEquals(Provider.ANTHROPIC, settings.current.activeProvider)
         assertEquals("sk-ant-key", keys.savedKey(Provider.ANTHROPIC))
+        compose.onAllNodesWithText("Not saved yet. Test the key to save it.").assertCountEquals(0)
         compose.onNodeWithText("Next").performClick()
         compose.onNodeWithText("Try it now").assertIsDisplayed()
     }
