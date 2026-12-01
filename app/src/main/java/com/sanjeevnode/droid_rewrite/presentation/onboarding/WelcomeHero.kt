@@ -93,7 +93,8 @@ internal object HeroTimeline {
  */
 @Composable
 internal fun WelcomeHero(modifier: Modifier = Modifier) {
-    val frame = if (RewriteTheme.reducedMotion) {
+    val reducedMotion = RewriteTheme.reducedMotion
+    val frame = if (reducedMotion) {
         HeroFrame.Final
     } else {
         val transition = rememberInfiniteTransition(label = "welcomeHero")
@@ -122,7 +123,8 @@ internal fun WelcomeHero(modifier: Modifier = Modifier) {
                 .padding(RewriteDimens.space24),
             verticalArrangement = Arrangement.spacedBy(RewriteDimens.space12, Alignment.CenterVertically),
         ) {
-            DemoToolbar(frame = frame, modifier = Modifier.padding(start = RewriteDimens.space16))
+            // The still frame has no toolbar, so leave no empty space for it.
+            if (!reducedMotion) DemoToolbar(frame = frame, modifier = Modifier.padding(start = RewriteDimens.space16))
             DemoText(frame)
         }
     }
