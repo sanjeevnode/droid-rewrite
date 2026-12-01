@@ -333,6 +333,65 @@ class RewriteViewModelTest {
         assertEquals(1, effects.size)
     }
 
+    /**
+     * The activity starts the sheet on the main thread, where the ViewModel's coroutines run at once until they
+     * suspend. With settings already in memory, the start job runs the rewrite job before it returns.
+     */
+    private fun TestScope.runEverythingAtOnce() = Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+
+    @Test
+    fun dismissCancelsTheRequestEvenWhenEverythingStartsAtOnce() = runTest {
+        runEverythingAtOnce()
+        val stream = HangingStream("Hel")
+        rewrite.stream = stream::flow
+        val viewModel = viewModel()
+
+        viewModel.start(editable())
+        assertTrue((viewModel.state.value as RewriteUiState.Result).streaming)
+        viewModel.dismiss()
+
+        assertTrue("the request outlived the sheet", stream.cancelled)
+    }
+
+    @Test
+    fun retryReplacesTheFirstRequestEvenWhenEverythingStartsAtOnce() = runTest {
+        runEverythingAtOnce()
+        val first = HangingStream("Hel")
+        rewrite.stream = first::flow
+        val viewModel = viewModel()
+        viewModel.start(editable())
+
+        val second = HangingStream("Second")
+        rewrite.stream = second::flow
+        viewModel.retry()
+        assertTrue("the first request kept running", first.cancelled)
+        assertEquals("Second", (viewModel.state.value as RewriteUiState.Result).text)
+
+        viewModel.switchPersonality(shorter.id)
+        assertTrue("the second request kept running", second.cancelled)
+        assertEquals(3, rewrite.requests.size)
+    }
+
+    @Test
+    fun aCancellationThatIsNotTheSheetsShowsAnErrorInsteadOfLoadingForever() = runTest {
+        rewrite.stream = { flow { throw CancellationException("Timed out inside the request.") } }
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        val error = viewModel.state.value as RewriteUiState.Error
+        assertEquals(UiText.Res(R.string.rewrite_error_unknown_title), error.copy.title)
+        assertNull(error.copy.details)
+        assertEquals(listOf(RewriteEffect.Failed), effects)
+
+        rewrite.stream = null
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals("Hello world.", (viewModel.state.value as RewriteUiState.Result).text)
+    }
+
     @Test
     fun blankInputIsEmptyAndSendsNothing() = runTest {
         for (request in listOf(editable("   \n"), RewriteRequest(RewriteSource.Clipboard, null, readOnly = true).withText(null))) {

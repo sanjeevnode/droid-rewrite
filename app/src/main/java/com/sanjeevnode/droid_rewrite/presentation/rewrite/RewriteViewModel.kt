@@ -11,10 +11,13 @@ import com.sanjeevnode.droid_rewrite.domain.text.WordDiffResult
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteProgress
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteTextUseCase
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,17 +90,19 @@ class RewriteViewModel(
             return
         }
         original = text
-        rewriteJob = viewModelScope.launch {
+        launchRewrite {
             val askFirst = try {
                 val current = settings.settings.first()
                 autoReplace = current.autoReplace
                 personalities = personalityRepository.personalities.first()
                 current.activePersonalityId.takeIf { current.askEachTime && personalities.size > 1 }
             } catch (cancelled: CancellationException) {
-                throw cancelled
+                ensureActive()
+                fail(cancelled)
+                return@launchRewrite
             } catch (error: Exception) {
                 fail(error)
-                return@launch
+                return@launchRewrite
             }
             if (askFirst != null) {
                 mutableState.value = RewriteUiState.Picking(original, personalities, askFirst)
@@ -172,7 +177,7 @@ class RewriteViewModel(
         val request = request ?: return
         val known = personalityId?.let { id -> personalities.firstOrNull { it.id == id } }
         mutableState.value = loading(request, known, modelDisplayName = null)
-        rewriteJob = viewModelScope.launch {
+        launchRewrite {
             var started: RewriteProgress.Started? = null
             try {
                 rewriteText(original, personalityId).collect { progress ->
@@ -190,11 +195,26 @@ class RewriteViewModel(
                     }
                 }
             } catch (cancelled: CancellationException) {
-                throw cancelled
+                // Retry, switch and close cancel this job: stop quietly. A cancellation that is not this job's
+                // (a timeout inside the request, say) is a failure, so the sheet never stays loading.
+                ensureActive()
+                fail(cancelled)
             } catch (error: Exception) {
                 fail(error)
             }
         }
+    }
+
+    /**
+     * Runs [block] as the sheet's one rewrite job, cancelling the previous one. The job is recorded before it
+     * starts: with an immediate dispatcher [block] runs inside this call, and when it starts the next job itself
+     * (start → run) that newer job must stay the one that retry, switch and close cancel.
+     */
+    private fun launchRewrite(block: suspend CoroutineScope.() -> Unit) {
+        rewriteJob?.cancel()
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY, block = block)
+        rewriteJob = job
+        job.start()
     }
 
     private fun complete(result: RewriteUiState.Result) {
