@@ -22,6 +22,7 @@ import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -86,6 +87,53 @@ class SettingsScreenTest {
         }
         assertEquals("sk-test", keys.savedKey(Provider.OPENAI))
         compose.onNodeWithText("Remove key").assertExists()
+    }
+
+    @Test
+    fun removeKeyAsksFirstThenDeletesIt() {
+        runBlocking {
+            keys.setKey(Provider.GEMINI, "AIza-saved")
+            settings.update { it.copy(activeProvider = Provider.GEMINI) }
+        }
+        showSettings()
+
+        compose.onNodeWithText("Remove key").performScrollTo().performClick()
+        compose.onNodeWithText("Remove the Gemini key?").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertEquals("AIza-saved", keys.savedKey(Provider.GEMINI))
+
+        compose.onNodeWithText("Remove key").performScrollTo().performClick()
+        compose.onNodeWithText("Remove").performClick()
+        compose.waitForIdle()
+
+        assertNull(keys.savedKey(Provider.GEMINI))
+        compose.onAllNodesWithText("Remove key").assertCountEquals(0)
+    }
+
+    @Test
+    fun useProviderMakesItActive() {
+        showSettings()
+
+        compose.onNodeWithText("OpenAI").performScrollTo().performClick()
+        compose.onNodeWithText("Use OpenAI").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(Provider.OPENAI, settings.current.activeProvider)
+        compose.onAllNodesWithText("Use OpenAI").assertCountEquals(0)
+        compose.onNodeWithText("Use Gemini").assertExists()
+    }
+
+    @Test
+    fun timeoutMenuSavesTheChoice() {
+        showSettings()
+
+        compose.onNodeWithText("Timeout").performScrollTo().performClick()
+        compose.onNodeWithText("60 seconds").performClick()
+        compose.waitForIdle()
+
+        assertEquals(60, settings.current.timeoutSeconds)
+        compose.onNodeWithText("60 seconds").assertExists()
     }
 
     @Test
