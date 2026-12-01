@@ -43,6 +43,21 @@ class AndroidKeystoreKeyProviderTest {
     }
 
     @Test
+    fun deletingAKeyThatIsGoneSucceedsEvenWhenTheKeystoreComplains() {
+        var deletes = 0
+        AndroidKeystoreKeyProvider.deleteEntry(delete = { deletes++ }, contains = { error("not asked") })
+        AndroidKeystoreKeyProvider.deleteEntry(delete = { throw KeyStoreException("no such alias") }, contains = { false })
+        assertEquals(1, deletes)
+    }
+
+    @Test
+    fun aKeyTheKeystoreCannotDeleteFailsTheDelete() {
+        assertThrows(KeyStoreException::class.java) {
+            AndroidKeystoreKeyProvider.deleteEntry(delete = { throw KeyStoreException("busy") }, contains = { true })
+        }
+    }
+
+    @Test
     fun defaultAliasIsVersioned() {
         assertEquals("rewrite_data_key_v1", AndroidKeystoreKeyProvider.DEFAULT_ALIAS)
     }

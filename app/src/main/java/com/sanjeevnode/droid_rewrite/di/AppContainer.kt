@@ -7,6 +7,7 @@ import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.RewriteRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.repository.StorageResetter
 import com.sanjeevnode.droid_rewrite.domain.usecase.DeletePersonalityUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
@@ -37,6 +38,9 @@ abstract class AppContainer {
      * the data appears on its own once the key store answers again.
      */
     abstract val storageStatus: StateFlow<StorageStatus>
+
+    /** Deletes all saved data and the encryption key: "Reset app data" when [storageStatus] stays unavailable. */
+    abstract val storageResetter: StorageResetter
 
     private val inAppReplacementState = MutableStateFlow<InAppReplacement?>(null)
 

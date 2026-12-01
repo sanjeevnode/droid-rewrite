@@ -7,6 +7,7 @@ import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeRewriteRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeStorageResetter
 import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
 import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.HistoryRepository
@@ -14,6 +15,7 @@ import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.RewriteRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.repository.StorageResetter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +44,10 @@ class FakeAppContainer : AppContainer() {
     val storageStatusState = MutableStateFlow(StorageStatus.AVAILABLE)
 
     override val storageStatus: StateFlow<StorageStatus> = storageStatusState.asStateFlow()
+
+    val resetter = FakeStorageResetter()
+
+    override val storageResetter: StorageResetter get() = resetter
 
     override val settingsRepository: SettingsRepository get() = settings
     override val personalityRepository: PersonalityRepository get() = personalities

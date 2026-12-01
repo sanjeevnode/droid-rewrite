@@ -1,6 +1,7 @@
 package com.sanjeevnode.droid_rewrite.di
 
 import android.content.Context
+import com.sanjeevnode.droid_rewrite.data.local.LocalStorageResetter
 import com.sanjeevnode.droid_rewrite.data.local.ModelCacheDataSourceImpl
 import com.sanjeevnode.droid_rewrite.data.local.ModelQuirksDataSourceImpl
 import com.sanjeevnode.droid_rewrite.data.local.crypto.AesGcmCipher
@@ -26,6 +27,7 @@ import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.RewriteRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.repository.StorageResetter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,15 +53,22 @@ class DefaultAppContainer(context: Context) : AppContainer() {
 
     override val storageStatus: StateFlow<StorageStatus> = availability.status
 
+    // Building it touches nothing; the Keystore is first used when a store is read.
+    private val keyProvider = AndroidKeystoreKeyProvider()
+
     // One cipher and one set of stores per process: DataStore allows one active instance per file.
     private val stores by lazy {
         EncryptedDataStores.create(
             context = appContext,
-            cipher = AesGcmCipher(AndroidKeystoreKeyProvider()),
+            cipher = AesGcmCipher(keyProvider),
             scope = storeScope,
             onReset = { storageResetState.value = true },
             availability = availability,
         )
+    }
+
+    override val storageResetter: StorageResetter by lazy {
+        LocalStorageResetter(deleteKey = keyProvider::delete, directory = EncryptedDataStores.directory(appContext.filesDir))
     }
 
     private val transport by lazy { UrlConnectionTransport() }

@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import java.security.GeneralSecurityException
 import java.security.Key
 import java.security.KeyStore
+import java.security.KeyStoreException
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
 import javax.crypto.KeyGenerator
@@ -37,6 +38,18 @@ class AndroidKeystoreKeyProvider(private val alias: String = DEFAULT_ALIAS) : Se
         cached ?: loadOrCreate().also { cached = it }
     }
 
+    /**
+     * Deletes the key from the Keystore, so the next [key] creates a new one. Everything sealed with the old key can
+     * never be read again: this is only for "Reset app data". Throws when the Keystore cannot delete it.
+     */
+    fun delete() {
+        synchronized(CREATION_LOCK) {
+            cached = null
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            deleteEntry(delete = { keyStore.deleteEntry(alias) }, contains = { keyStore.containsAlias(alias) })
+        }
+    }
+
     private fun loadOrCreate(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         return loadOrCreate(load = { keyStore.getKey(alias, null) }, create = ::create)
@@ -64,6 +77,18 @@ class AndroidKeystoreKeyProvider(private val alias: String = DEFAULT_ALIAS) : Se
         internal fun loadOrCreate(load: () -> Key?, create: () -> SecretKey): SecretKey {
             val existing = load() ?: return create()
             return existing as? SecretKey ?: throw UnrecoverableKeyException("The data key is not a secret key")
+        }
+
+        /**
+         * Runs [delete]. Some Keystore versions fail to delete an alias that does not exist, so a failure only counts
+         * when the alias is still there afterwards ([contains]).
+         */
+        internal fun deleteEntry(delete: () -> Unit, contains: () -> Boolean) {
+            try {
+                delete()
+            } catch (failure: KeyStoreException) {
+                if (contains()) throw failure
+            }
         }
 
         /**
