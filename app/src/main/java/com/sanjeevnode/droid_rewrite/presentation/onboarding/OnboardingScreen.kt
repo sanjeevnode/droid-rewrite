@@ -283,3 +283,15 @@ private fun SuccessLightPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
 private fun SuccessDarkPreview() = RewriteTheme(themeMode = ThemeMode.DARK) {
     OnboardingContent(previewState(succeeded = true), OnboardingActions.None)
 }
+
+@Preview(name = "Welcome, 200% text", showBackground = true, widthDp = 360, heightDp = 780, fontScale = 2f)
+@Composable
+private fun WelcomeLargeTextPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
+    OnboardingContent(previewState(), OnboardingActions.None)
+}
+
+@Preview(name = "Provider, 200% text", showBackground = true, widthDp = 360, heightDp = 780, fontScale = 2f)
+@Composable
+private fun ProviderLargeTextPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
+    OnboardingContent(previewState(), OnboardingActions.None, initialPage = STEP_PROVIDER)
+}

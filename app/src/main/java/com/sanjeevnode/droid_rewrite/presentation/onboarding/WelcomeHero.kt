@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -28,12 +29,14 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
@@ -103,25 +106,25 @@ internal fun WelcomeHero(modifier: Modifier = Modifier) {
         HeroTimeline.frameAt(millis)
     }
     val description = stringResource(R.string.onboarding_demo_description)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = HERO_MIN_HEIGHT)
-            .clip(RewriteShapes.lg)
-            .background(RewriteTheme.colors.seal)
-            .clearAndSetSemantics { contentDescription = description }
-            .padding(RewriteDimens.space24),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(top = TOOLBAR_SPACE)) {
+    val density = LocalDensity.current
+    // The hero is an illustration (TalkBack reads [description] instead), so its text grows only up to 150%:
+    // at 200% the mock toolbar would no longer fit on one line. The step's title and body still scale fully.
+    val illustrationDensity = Density(density.density, density.fontScale.coerceAtMost(HERO_MAX_FONT_SCALE))
+    CompositionLocalProvider(LocalDensity provides illustrationDensity) {
+        // A column, not an overlay: the toolbar takes its own height, so it never covers the sentence at any text size.
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = HERO_MIN_HEIGHT)
+                .clip(RewriteShapes.lg)
+                .background(RewriteTheme.colors.seal)
+                .clearAndSetSemantics { contentDescription = description }
+                .padding(RewriteDimens.space24),
+            verticalArrangement = Arrangement.spacedBy(RewriteDimens.space12, Alignment.CenterVertically),
+        ) {
+            DemoToolbar(frame = frame, modifier = Modifier.padding(start = RewriteDimens.space16))
             DemoText(frame)
         }
-        DemoToolbar(
-            frame = frame,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = RewriteDimens.space16),
-        )
     }
 }
 
@@ -230,7 +233,7 @@ private fun ToolbarItem(label: String, color: Color) {
 }
 
 private val HERO_MIN_HEIGHT = 240.dp
-private val TOOLBAR_SPACE = 56.dp
+private const val HERO_MAX_FONT_SCALE = 1.5f
 private val TOOLBAR_RISE = 8.dp
 private val TOOLBAR_ELEVATION = 4.dp
 private val HAND_SIZE = 32.dp
