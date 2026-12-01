@@ -73,6 +73,6 @@
 
     <!-- Saved data cannot be decrypted because the Keystore is not answering. The app explains more and offers a reset. -->
     <string name="rewrite_storage_unavailable_title">Can\'t open your data</string>
-    <string name="rewrite_storage_unavailable_message">Android\'s secure key store isn\'t answering, so Rewrite can\'t read your keys. Nothing has been deleted.</string>
+    <string name="rewrite_storage_unavailable_message">Android\'s secure key store isn\'t answering, so Rewrite can\'t read your keys. Nothing has been deleted. Wait a moment, or restart your phone and try again.</string>
     <string name="rewrite_open_app">Open Rewrite</string>
 </resources>
