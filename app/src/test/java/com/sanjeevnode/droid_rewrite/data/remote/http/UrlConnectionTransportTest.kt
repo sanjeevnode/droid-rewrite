@@ -146,13 +146,22 @@ class UrlConnectionTransportTest {
 
     @Test
     fun cancellingJustAsTheResponseArrivesStillDisconnects() {
-        val server = serve { socket -> socket.respondStream("data: a\n", holdOpen = true) }
+        // The server answers only once the caller has suspended. A response that arrived first would be returned on
+        // the caller's own task (withContext does not suspend when its block has already finished), and there would
+        // be no hand-back to cancel.
+        val callerSuspended = CountDownLatch(1)
+        val server = serve { socket ->
+            check(callerSuspended.await(WAIT_SECONDS, TimeUnit.SECONDS)) { "The caller never suspended" }
+            socket.respondStream("data: a\n", holdOpen = true)
+        }
         val tasks = LinkedBlockingQueue<Runnable>()
         val caller = Executor(tasks::put).asCoroutineDispatcher()
         val job = CoroutineScope(caller).launch { transport.postStream(server.url, emptyMap(), "{}", 20_000) }
 
-        // Start the caller: it sends the request and waits while the I/O dispatcher reads the response.
+        // Start the caller: it sends the request and suspends while the I/O dispatcher waits for the response.
         tasks.take().run()
+        assertTrue("The caller should be waiting for the response", job.isActive)
+        callerSuspended.countDown()
         // The next task hands the open response back to the caller. Cancel the caller before it runs.
         val handBack = checkNotNull(tasks.poll(WAIT_SECONDS, TimeUnit.SECONDS)) { "The response never arrived" }
         job.cancel()
