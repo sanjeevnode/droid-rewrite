@@ -1,5 +1,6 @@
 package com.sanjeevnode.droid_rewrite.data.remote.http
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -8,6 +9,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * [HttpTransport] on [HttpURLConnection]. Blocking work runs on [ioDispatcher]; cancelling the caller
@@ -36,26 +38,37 @@ class UrlConnectionTransport(
         headers: Map<String, String>,
         body: String,
         timeoutMillis: Int,
-    ): StreamingResponse = withContext(ioDispatcher) {
-        val bytes = body.toByteArray(Charsets.UTF_8)
-        val connection = open(url, "POST", headers + (CONTENT_TYPE to JSON), timeoutMillis).apply {
-            doOutput = true
-            setFixedLengthStreamingMode(bytes.size)
-        }
+    ): StreamingResponse {
+        val opened = AtomicReference<StreamingResponse?>(null)
         try {
-            abortable(connection::disconnect) {
-                connection.outputStream.use { it.write(bytes) }
-                val status = connection.responseCode
-                if (status in 200..299) {
-                    ConnectionResponse(status, connection, connection.inputStream.bufferedReader(Charsets.UTF_8))
-                } else {
-                    val errorBody = connection.errorStream.readText(MAX_ERROR_BODY_CHARS)
+            return withContext(ioDispatcher) {
+                val bytes = body.toByteArray(Charsets.UTF_8)
+                val connection = open(url, "POST", headers + (CONTENT_TYPE to JSON), timeoutMillis).apply {
+                    doOutput = true
+                    setFixedLengthStreamingMode(bytes.size)
+                }
+                try {
+                    abortable(connection::disconnect) {
+                        connection.outputStream.use { it.write(bytes) }
+                        val status = connection.responseCode
+                        if (status in 200..299) {
+                            ConnectionResponse(status, connection, connection.inputStream.bufferedReader(Charsets.UTF_8))
+                                .also(opened::set)
+                        } else {
+                            val errorBody = connection.errorStream.readText(MAX_ERROR_BODY_CHARS)
+                            connection.disconnect()
+                            FailedResponse(status, errorBody)
+                        }
+                    }
+                } catch (e: Throwable) {
                     connection.disconnect()
-                    FailedResponse(status, errorBody)
+                    throw e
                 }
             }
-        } catch (e: Throwable) {
-            connection.disconnect()
+        } catch (e: CancellationException) {
+            // withContext drops its result when the caller is cancelled just as the response arrives;
+            // the open stream would then never be closed and the provider would keep generating.
+            opened.get()?.close()
             throw e
         }
     }

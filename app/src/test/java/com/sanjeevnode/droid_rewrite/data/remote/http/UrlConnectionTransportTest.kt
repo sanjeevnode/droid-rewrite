@@ -1,9 +1,12 @@
 package com.sanjeevnode.droid_rewrite.data.remote.http
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -22,6 +25,8 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -135,6 +140,25 @@ class UrlConnectionTransportTest {
 
         withTimeout(5_000) { pending.join() }
         assertTrue(pending.isCancelled)
+        assertTrue("The server should see the connection close", server.clientClosed.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun cancellingJustAsTheResponseArrivesStillDisconnects() {
+        val server = serve { socket -> socket.respondStream("data: a\n", holdOpen = true) }
+        val tasks = LinkedBlockingQueue<Runnable>()
+        val caller = Executor(tasks::put).asCoroutineDispatcher()
+        val job = CoroutineScope(caller).launch { transport.postStream(server.url, emptyMap(), "{}", 20_000) }
+
+        // Start the caller: it sends the request and waits while the I/O dispatcher reads the response.
+        tasks.take().run()
+        // The next task hands the open response back to the caller. Cancel the caller before it runs.
+        val handBack = checkNotNull(tasks.poll(5, TimeUnit.SECONDS)) { "The response never arrived" }
+        job.cancel()
+        handBack.run()
+        while (true) tasks.poll(200, TimeUnit.MILLISECONDS)?.run() ?: break
+
+        assertTrue(job.isCancelled)
         assertTrue("The server should see the connection close", server.clientClosed.await(5, TimeUnit.SECONDS))
     }
 
