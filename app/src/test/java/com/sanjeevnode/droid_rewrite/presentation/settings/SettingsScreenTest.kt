@@ -1,0 +1,126 @@
+package com.sanjeevnode.droid_rewrite.presentation.settings
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeHistoryRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.model.HistoryEntry
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
+import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
+import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SettingsScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val settings = FakeSettingsRepository()
+    private val keys = FakeApiKeyRepository()
+    private val models = FakeModelRepository(remote = mapOf(Provider.OPENAI to listOf("gpt-6.2", "gpt-6.2-astra")))
+    private val history = FakeHistoryRepository()
+    private var aboutOpened = 0
+
+    private fun showSettings(showWallpaperColors: Boolean = true) {
+        val viewModel = SettingsViewModel(
+            settings = settings,
+            apiKeys = keys,
+            models = models,
+            history = history,
+            testApiKey = TestApiKeyUseCase(settings, keys, models),
+            loadModels = RefreshModelsUseCase(settings, keys, models),
+        )
+        compose.setContent {
+            RewriteTheme {
+                SettingsScreen(
+                    viewModel = viewModel,
+                    onOpenAbout = { aboutOpened++ },
+                    versionName = "1.0.42",
+                    showWallpaperColors = showWallpaperColors,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun providerCardExpandsAndShowsTheKeyFieldAndHelper() {
+        showSettings()
+        compose.onAllNodesWithText(OPENAI_HELPER, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("API key", useUnmergedTree = true).assertCountEquals(1)
+
+        compose.onNodeWithText("OpenAI").performScrollTo().performClick()
+
+        compose.onNodeWithText(OPENAI_HELPER, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("API key", useUnmergedTree = true).assertCountEquals(2)
+        compose.onNodeWithText("Get an OpenAI key").assertExists()
+        compose.onNodeWithText("Use OpenAI").assertExists()
+    }
+
+    @Test
+    fun workingKeyIsTestedAndSaved() {
+        runBlocking { settings.update { it.copy(activeProvider = Provider.OPENAI) } }
+        showSettings()
+
+        compose.onNode(hasSetTextAction()).performTextInput("sk-test")
+        compose.onNodeWithText("Test key").performClick()
+
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("Key works. 2 models available."), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("sk-test", keys.savedKey(Provider.OPENAI))
+        compose.onNodeWithText("Remove key").assertExists()
+    }
+
+    @Test
+    fun clearHistoryAsksFirst() {
+        runBlocking { history.add(HistoryEntry("1", "Original", "Result", "Plain English (STE)", "article", Provider.GEMINI, "gemini-3.8-pro", 1L)) }
+        showSettings()
+
+        compose.onNodeWithText("Clear history").performScrollTo().performClick()
+        compose.onNodeWithText("Clear history?").assertIsDisplayed()
+        compose.onNodeWithText("Clear").performClick()
+
+        compose.waitForIdle()
+        assertTrue(history.entries.value.isEmpty())
+        compose.onNodeWithText("Clear history").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun aboutRowOpensAbout() {
+        showSettings()
+
+        compose.onNodeWithText("About Rewrite").performScrollTo().performClick()
+
+        assertEquals(1, aboutOpened)
+        compose.onNodeWithText("Version 1.0.42", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun wallpaperColoursShowOnlyWhenSupported() {
+        showSettings(showWallpaperColors = false)
+
+        compose.onAllNodesWithText("Match wallpaper colours").assertCountEquals(0)
+        compose.onNodeWithText("Theme").performScrollTo().assertIsDisplayed()
+    }
+
+    private companion object {
+        const val OPENAI_HELPER = "Encrypted on this device. Sent only to OpenAI."
+    }
+}
