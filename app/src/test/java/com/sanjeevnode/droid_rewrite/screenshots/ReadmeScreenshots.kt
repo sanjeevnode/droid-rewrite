@@ -134,7 +134,7 @@ class ReadmeScreenshots {
         fakes.apiKeys.setKey(Provider.GEMINI, "sample-key-for-screenshots")
         fakes.apiKeys.setKey(Provider.ANTHROPIC, "sample-key-for-screenshots")
         fakes.models.setCached(Provider.GEMINI, listOf(GEMINI_MODEL, "gemini-3.8-flash", "gemini-3.8-pro"))
-        fakes.models.setCached(Provider.ANTHROPIC, listOf("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"))
+        fakes.models.setCached(Provider.ANTHROPIC, listOf("claude-haiku-5-5", "claude-sonnet-5-5"))
         val now = System.currentTimeMillis()
         history(now).reversed().forEach { fakes.history.add(it) }
     }
