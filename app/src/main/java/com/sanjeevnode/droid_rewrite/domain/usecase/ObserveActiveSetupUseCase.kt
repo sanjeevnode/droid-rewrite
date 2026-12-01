@@ -6,7 +6,7 @@ import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
-import com.sanjeevnode.droid_rewrite.domain.text.DefaultModelSelector
+import com.sanjeevnode.droid_rewrite.domain.text.ModelSuggester
 import com.sanjeevnode.droid_rewrite.domain.text.ModelNames
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -33,13 +33,13 @@ class ObserveActiveSetupUseCase(
                 ?: DefaultPersonalities.plainEnglish
             val provider = SetupRules.provider(personality, current)
             val model = SetupRules.chosenModel(personality, current, provider)
-                ?: DefaultModelSelector.choose(provider, cached[provider].orEmpty())
             ActiveSetup(
                 provider = provider,
                 model = model,
                 modelDisplayName = model?.let { ModelNames.display(provider, it) },
                 personality = personality,
                 hasKey = provider in keys,
+                suggestedModel = ModelSuggester.suggest(provider, cached[provider].orEmpty()),
             )
         }.distinctUntilChanged()
     }

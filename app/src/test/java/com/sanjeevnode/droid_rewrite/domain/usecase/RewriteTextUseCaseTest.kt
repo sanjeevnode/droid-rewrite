@@ -55,7 +55,6 @@ class RewriteTextUseCaseTest {
         settings = settings,
         personalities = personalities,
         apiKeys = keys,
-        models = models,
         rewrite = rewrite,
         history = history,
         clock = Clock { 1_700_000_000_000L },
@@ -197,33 +196,29 @@ class RewriteTextUseCaseTest {
     }
 
     @Test
-    fun selectedModelWinsOverCachedDefault() = runTest {
-        models.setCached(Provider.GEMINI, listOf("gemini-2.5-flash", "gemini-9-flash"))
-
+    fun selectedModelIsUsed() = runTest {
         useCase("text").toList()
 
         assertEquals("gemini-3.5-flash", lastRequest.model)
     }
 
     @Test
-    fun defaultModelIsChosenFromCacheWhenNoneIsSelected() = runTest {
+    fun neverPicksAModelForTheUser() = runTest {
+        // Cached models only feed the suggestion shown in the UI; a rewrite needs a model the user chose.
         settings.update { it.copy(selectedModels = emptyMap()) }
-        models.setCached(Provider.GEMINI, listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-3.5-flash", "gemini-3.5-flash-lite"))
+        models.setCached(Provider.GEMINI, listOf("gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"))
 
-        val started = useCase("text").toList().first() as RewriteProgress.Started
+        val outcome = useCase("text").outcome()
 
-        assertEquals("gemini-3.5-flash", started.model)
-        assertEquals("gemini-3.5-flash", lastRequest.model)
+        assertEquals(RewriteError.NoModel(Provider.GEMINI), outcome.error)
+        assertTrue(rewrite.requests.isEmpty())
     }
 
     @Test
     fun blankSelectedModelCountsAsNone() = runTest {
         settings.update { it.copy(selectedModels = mapOf(Provider.GEMINI to " ")) }
-        models.setCached(Provider.GEMINI, listOf("gemini-2.5-flash"))
 
-        useCase("text").toList()
-
-        assertEquals("gemini-2.5-flash", lastRequest.model)
+        assertEquals(RewriteError.NoModel(Provider.GEMINI), useCase("text").outcome().error)
     }
 
     @Test
@@ -251,7 +246,7 @@ class RewriteTextUseCaseTest {
     @Test
     fun blankKeyCountsAsMissing() = runTest {
         val blankKeys = FakeApiKeyRepository(mapOf(Provider.GEMINI to "  "))
-        val withBlankKey = RewriteTextUseCase(settings, personalities, blankKeys, models, rewrite, history)
+        val withBlankKey = RewriteTextUseCase(settings, personalities, blankKeys, rewrite, history)
 
         assertEquals(RewriteError.MissingKey(Provider.GEMINI), withBlankKey("text").outcome().error)
     }

@@ -17,7 +17,7 @@ sealed class RewriteError(
     data class InvalidKey(override val provider: Provider, override val detail: String?, override val httpStatus: Int?) :
         RewriteError(provider, detail, httpStatus)
 
-    /** No model is selected and none could be chosen (the model list is empty or was never loaded). */
+    /** The user has not chosen a model for the provider yet. The app suggests one but never chooses for the user. */
     data class NoModel(override val provider: Provider) : RewriteError(provider, null, null)
 
     /** HTTP 429: quota or rate limit. */

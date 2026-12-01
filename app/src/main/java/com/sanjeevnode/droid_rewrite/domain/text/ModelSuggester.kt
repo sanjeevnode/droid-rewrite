@@ -3,28 +3,28 @@ package com.sanjeevnode.droid_rewrite.domain.text
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 
 /**
- * Picks the model to use when the user has not chosen one: the strongest model the key can use. It never
- * hardcodes an id; it ranks whatever the provider listed, so new releases become the default by themselves.
+ * Suggests a model to the user: the cheapest current model the key can use, which is fast and plenty for
+ * rewriting. The app only shows the suggestion (a "Suggested" tag and a one-tap choice); it never selects a
+ * model on its own. The user picks the model, globally or per personality. Nothing is hardcoded: the ranking
+ * works on whatever the provider lists, so new releases are suggested by themselves.
  *
  * Ranking, in order: stability (stable before aliases before previews, which providers shut down), then the
- * newest generation (major version), then the strongest family of that generation, then the newest version.
- * Comparing generations first means an old top-tier model (such as `gemini-2.5-pro`, which new users can no
- * longer call) never beats a current one from a lighter family.
+ * newest generation (major version), then the cheapest family of that generation, then the newest version.
+ * Comparing generations first means an old, possibly retired model never beats a current one.
  *
- * - Gemini: Pro before Flash; Lite only when nothing else exists. Stable ids (`gemini-N-pro`, `gemini-N-flash`
- *   and their numbered builds) before the `gemini-pro-latest` / `gemini-flash-latest` aliases, before previews.
- * - OpenAI: full-size before mini before nano. Within a generation: Astra (the flagship), then the plain model
- *   (`gpt-N[.M]`, omni `gpt-No` before plain at the same version), then Sol, Terra, Luna, then other variants.
- *   An undated alias before its dated snapshots.
- * - Anthropic: Fable, then Opus, then Sonnet, then Haiku, in either naming scheme (`claude-opus-5-5`,
- *   `claude-3-7-sonnet`); an undated alias before its dated snapshots.
+ * - Gemini: Flash-Lite, then Flash, then Pro. Stable ids (`gemini-N-flash-lite`, `gemini-N-flash`, `gemini-N-pro`
+ *   and their numbered builds) before the `-latest` aliases, before previews.
+ * - OpenAI: the small tier first: Luna and mini, then nano, then full-size models (Sol, the plain `gpt-N[.M]`,
+ *   Terra, Astra, other variants). An undated alias before its dated snapshots.
+ * - Anthropic: Haiku, then Sonnet, then Opus, then Fable, in either naming scheme (`claude-haiku-5-5`,
+ *   `claude-3-5-haiku`); an undated alias before its dated snapshots.
  *
  * Versions compare as numbers, so 3.10 is newer than 3.9. When nothing matches, the first listed model is used.
  */
-object DefaultModelSelector {
+object ModelSuggester {
 
-    /** The default model among [models] for [provider], or null when [models] is empty. */
-    fun choose(provider: Provider, models: List<String>): String? {
+    /** The suggested model among [models] for [provider], or null when [models] is empty. */
+    fun suggest(provider: Provider, models: List<String>): String? {
         if (models.isEmpty()) return null
         val candidates = when (provider) {
             Provider.GEMINI -> models.mapNotNull(::geminiCandidate)
@@ -35,7 +35,7 @@ object DefaultModelSelector {
     }
 
     /**
-     * A model that can be the default. The best candidate has the lowest [tier] (stability or size), then the
+     * A model that can be suggested. The best candidate has the lowest [tier] (stability or size), then the
      * newest [generation], then the lowest [familyRank], then the newest [version], then the lowest
      * [variantRank], then the lowest [aliasRank] (0 for an undated alias), then the newest [release].
      */
@@ -64,38 +64,42 @@ object DefaultModelSelector {
     private val geminiModel = Regex("""gemini-(\d+(?:\.\d+)*)-(pro|flash)(?:-(.+))?""")
     private val geminiBuild = Regex("""\d+""")
     private val geminiAliases = mapOf(
-        "gemini-pro-latest" to Pair(GeminiTier.ALIAS, GEMINI_PRO),
-        "gemini-flash-latest" to Pair(GeminiTier.ALIAS, GEMINI_FLASH),
-        "gemini-flash-lite-latest" to Pair(GeminiTier.LITE_ALIAS, GEMINI_FLASH),
+        "gemini-flash-lite-latest" to GEMINI_LITE,
+        "gemini-flash-latest" to GEMINI_FLASH,
+        "gemini-pro-latest" to GEMINI_PRO,
     )
 
     private object GeminiTier {
         const val STABLE = 0
         const val ALIAS = 1
         const val PREVIEW = 2
-        const val LITE_STABLE = 3
-        const val LITE_ALIAS = 4
-        const val LITE_PREVIEW = 5
     }
 
-    private const val GEMINI_PRO = 0
+    // Cheapest family first.
+    private const val GEMINI_LITE = 0
     private const val GEMINI_FLASH = 1
+    private const val GEMINI_PRO = 2
 
     private fun geminiCandidate(id: String): Candidate? {
-        geminiAliases[id]?.let { (tier, family) ->
-            return Candidate(id, tier = tier, generation = 0, familyRank = family, version = emptyList())
+        geminiAliases[id]?.let { family ->
+            return Candidate(id, tier = GeminiTier.ALIAS, generation = 0, familyRank = family, version = emptyList())
         }
         val match = geminiModel.matchEntire(id) ?: return null
-        val family = if (match.groupValues[2] == "pro") GEMINI_PRO else GEMINI_FLASH
+        val pro = match.groupValues[2] == "pro"
         val suffix = match.groupValues[3]
-        val lite = family == GEMINI_FLASH && (suffix == "lite" || suffix.startsWith("lite-"))
+        val lite = !pro && (suffix == "lite" || suffix.startsWith("lite-"))
+        val family = when {
+            pro -> GEMINI_PRO
+            lite -> GEMINI_LITE
+            else -> GEMINI_FLASH
+        }
         val variant = if (lite) suffix.removePrefix("lite").removePrefix("-") else suffix
         val stable = variant.isEmpty() || geminiBuild.matches(variant)
         val preview = variant.startsWith("preview") || variant.startsWith("exp")
         val tier = when {
-            stable -> if (lite) GeminiTier.LITE_STABLE else GeminiTier.STABLE
-            preview -> if (lite) GeminiTier.LITE_PREVIEW else GeminiTier.PREVIEW
-            else -> return null // image, tts, live and other special variants are never a default
+            stable -> GeminiTier.STABLE
+            preview -> GeminiTier.PREVIEW
+            else -> return null // image, tts, live and other special variants are never suggested
         }
         val version = parseVersion(match.groupValues[1])
         return Candidate(
@@ -114,8 +118,8 @@ object DefaultModelSelector {
     private val gptModel = Regex("""gpt-(\d+(?:\.\d+)?)(o?)((?:-[a-z0-9]+)*)""")
     private val snapshotDate = Regex("""-(\d{4}-\d{2}-\d{2}|\d{4})$""")
 
-    /** Named variants of a generation, strongest first. The plain model sits between Astra and Sol. */
-    private val openAiVariants = listOf("astra", "", "sol", "terra", "luna")
+    /** Full-size variants of a generation, cheapest first. (Luna is the small tier, ranked with mini.) */
+    private val openAiVariants = listOf("sol", "", "terra", "astra")
 
     private fun openAiCandidate(id: String): Candidate? {
         val match = gptModel.matchEntire(id) ?: return null
@@ -124,14 +128,16 @@ object DefaultModelSelector {
         val dateMatch = snapshotDate.find(rest)
         val date = dateMatch?.groupValues?.get(1).orEmpty()
         val words = rest.substring(0, dateMatch?.range?.first ?: rest.length).split('-').filter { it.isNotEmpty() }
+        // The small, cheap tier first, then nano, then full-size models.
         val tier = when {
-            "nano" in words -> 2
-            "mini" in words -> 1
-            else -> 0
+            "luna" in words || "mini" in words -> 0
+            "nano" in words -> 1
+            else -> 2
         }
-        val named = words.filterNot { it == "mini" || it == "nano" }
+        val named = words.filterNot { it == "mini" || it == "nano" || it == "luna" }
         val family = when {
-            named.isEmpty() -> openAiVariants.indexOf("")
+            "luna" in words -> 0 // the newest naming's small model, before mini of the same generation
+            named.isEmpty() -> if (tier == 2) openAiVariants.indexOf("") else 1
             named.size == 1 && named[0] in openAiVariants -> openAiVariants.indexOf(named[0])
             else -> openAiVariants.size + named.size // turbo, chat-latest and other variants come last
         }
@@ -151,8 +157,8 @@ object DefaultModelSelector {
 
     // ---- Anthropic -------------------------------------------------------------------------------------------
 
-    /** Claude families, strongest first. */
-    private val claudeFamilies = listOf("fable", "opus", "sonnet", "haiku")
+    /** Claude families, cheapest first. */
+    private val claudeFamilies = listOf("haiku", "sonnet", "opus", "fable")
     private val claudeFamily = claudeFamilies.joinToString("|")
     private val claudeNew = Regex("""claude-($claudeFamily)-(\d{1,2})(?:-(\d{1,2}))?(?:-(\d{8}|latest))?""")
     private val claudeOld = Regex("""claude-(\d{1,2})(?:-(\d{1,2}))?-($claudeFamily)(?:-(\d{8}|latest))?""")

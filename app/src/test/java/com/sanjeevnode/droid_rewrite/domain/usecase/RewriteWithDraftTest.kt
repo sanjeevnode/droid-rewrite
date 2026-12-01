@@ -2,7 +2,6 @@ package com.sanjeevnode.droid_rewrite.domain.usecase
 
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeHistoryRepository
-import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeRewriteRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
@@ -20,7 +19,7 @@ class RewriteWithDraftTest {
     private val keys = FakeApiKeyRepository()
     private val rewrite = FakeRewriteRepository()
     private val history = FakeHistoryRepository()
-    private val useCase = RewriteTextUseCase(settings, FakePersonalityRepository(), keys, FakeModelRepository(), rewrite, history)
+    private val useCase = RewriteTextUseCase(settings, FakePersonalityRepository(), keys, rewrite, history)
 
     @Test
     fun usesTheDraftPromptAndSavesNoHistory() = runTest {

@@ -2,7 +2,6 @@ package com.sanjeevnode.droid_rewrite.domain.usecase
 
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
-import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import kotlinx.coroutines.test.runTest
@@ -16,10 +15,9 @@ class TestApiKeyUseCaseTest {
 
     private val claudeModels = listOf("claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-sonnet-4-5-20250929")
 
-    private val settings = FakeSettingsRepository()
     private val keys = FakeApiKeyRepository()
     private val models = FakeModelRepository(remote = mapOf(Provider.ANTHROPIC to claudeModels))
-    private val testKey = TestApiKeyUseCase(settings, keys, models)
+    private val testKey = TestApiKeyUseCase(keys, models)
 
     @Test
     fun workingKeyIsTrimmedSavedAndReturnsModelCount() = runTest {
@@ -32,28 +30,11 @@ class TestApiKeyUseCaseTest {
     }
 
     @Test
-    fun workingKeySelectsDefaultModelWhenNoneIsSelected() = runTest {
-        testKey(Provider.ANTHROPIC, "sk-ant-test")
-
-        assertEquals(mapOf(Provider.ANTHROPIC to "claude-fable-5-2"), settings.current.selectedModels)
-    }
-
-    @Test
-    fun workingKeyKeepsSelectedModel() = runTest {
-        settings.update { it.copy(selectedModels = mapOf(Provider.ANTHROPIC to "claude-sonnet-5-5")) }
-
-        testKey(Provider.ANTHROPIC, "sk-ant-test")
-
-        assertEquals(mapOf(Provider.ANTHROPIC to "claude-sonnet-5-5"), settings.current.selectedModels)
-    }
-
-    @Test
-    fun workingKeyWithNoModelsIsSavedWithoutSelection() = runTest {
+    fun workingKeyWithNoModelsIsStillSaved() = runTest {
         models.remote = emptyMap()
 
         assertEquals(0, testKey(Provider.ANTHROPIC, "sk-ant-test"))
         assertEquals("sk-ant-test", keys.savedKey(Provider.ANTHROPIC))
-        assertTrue(settings.current.selectedModels.isEmpty())
     }
 
     @Test
@@ -67,7 +48,6 @@ class TestApiKeyUseCaseTest {
         assertTrue(keys.saves.isEmpty())
         assertNull(keys.savedKey(Provider.ANTHROPIC))
         assertTrue(models.cachedNow(Provider.ANTHROPIC).isEmpty())
-        assertTrue(settings.current.selectedModels.isEmpty())
     }
 
     @Test

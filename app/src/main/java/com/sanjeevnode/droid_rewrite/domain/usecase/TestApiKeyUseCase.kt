@@ -4,14 +4,12 @@ import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
-import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 
 /**
  * Checks an API key by loading the provider's model list with it. Only a key that works is saved.
- * On success the model list is cached and, when the provider has no selected model yet, its default is selected.
+ * On success the model list is cached. It never chooses a model: the user does, with the app's suggestion shown.
  */
 class TestApiKeyUseCase(
-    private val settings: SettingsRepository,
     private val apiKeys: ApiKeyRepository,
     private val models: ModelRepository,
 ) {
@@ -25,7 +23,6 @@ class TestApiKeyUseCase(
         if (trimmed.isEmpty()) throw RewriteError.MissingKey(provider)
         val list = models.refreshModels(provider, trimmed)
         apiKeys.setKey(provider, trimmed)
-        settings.selectDefaultModelIfMissing(provider, list)
         return list.size
     }
 }

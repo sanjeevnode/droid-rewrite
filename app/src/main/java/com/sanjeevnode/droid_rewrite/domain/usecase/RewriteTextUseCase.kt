@@ -7,11 +7,9 @@ import com.sanjeevnode.droid_rewrite.domain.model.Personality
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.HistoryRepository
-import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.RewriteRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
-import com.sanjeevnode.droid_rewrite.domain.text.DefaultModelSelector
 import com.sanjeevnode.droid_rewrite.domain.text.ModelNames
 import com.sanjeevnode.droid_rewrite.domain.text.OutputCleaner
 import kotlinx.coroutines.flow.Flow
@@ -29,7 +27,7 @@ import kotlin.coroutines.cancellation.CancellationException
  *
  * Emits [RewriteProgress.Started], then [RewriteProgress.Streaming] as text arrives, then
  * [RewriteProgress.Completed] with the cleaned text. Fails with [RewriteError.MissingKey] when the provider has no
- * key, [RewriteError.NoModel] when no model can be chosen, [RewriteError.EmptyResponse] when the cleaned result is
+ * key, [RewriteError.NoModel] when the user has not chosen a model, [RewriteError.EmptyResponse] when the cleaned result is
  * blank, and with the repositories' own errors unchanged. Cancelling the collector cancels the request.
  * A finished rewrite is saved to history only when history is turned on; a failed save does not fail the rewrite.
  */
@@ -37,7 +35,6 @@ class RewriteTextUseCase(
     private val settings: SettingsRepository,
     private val personalities: PersonalityRepository,
     private val apiKeys: ApiKeyRepository,
-    private val models: ModelRepository,
     private val rewrite: RewriteRepository,
     private val history: HistoryRepository,
     private val clock: Clock = Clock.System,
@@ -62,9 +59,8 @@ class RewriteTextUseCase(
         val personality = personalityFor(current)
         val provider = SetupRules.provider(personality, current)
         val apiKey = apiKeys.getKey(provider)?.takeIf { it.isNotBlank() } ?: throw RewriteError.MissingKey(provider)
-        val model = SetupRules.chosenModel(personality, current, provider)
-            ?: DefaultModelSelector.choose(provider, models.cachedModels(provider).first())
-            ?: throw RewriteError.NoModel(provider)
+        // The user chooses the model; the app never picks one silently.
+        val model = SetupRules.chosenModel(personality, current, provider) ?: throw RewriteError.NoModel(provider)
 
         emit(RewriteProgress.Started(provider, model, ModelNames.display(provider, model), personality))
 

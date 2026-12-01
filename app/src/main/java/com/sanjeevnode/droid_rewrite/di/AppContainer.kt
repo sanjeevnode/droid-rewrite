@@ -79,10 +79,10 @@ class AppContainer(context: Context) {
     val rewriteRepository: RewriteRepository by lazy { RewriteRepositoryImpl(clients) }
 
     val rewriteText: RewriteTextUseCase by lazy {
-        RewriteTextUseCase(settingsRepository, personalityRepository, apiKeyRepository, modelRepository, rewriteRepository, historyRepository)
+        RewriteTextUseCase(settingsRepository, personalityRepository, apiKeyRepository, rewriteRepository, historyRepository)
     }
-    val refreshModels: RefreshModelsUseCase by lazy { RefreshModelsUseCase(settingsRepository, apiKeyRepository, modelRepository) }
-    val testApiKey: TestApiKeyUseCase by lazy { TestApiKeyUseCase(settingsRepository, apiKeyRepository, modelRepository) }
+    val refreshModels: RefreshModelsUseCase by lazy { RefreshModelsUseCase(apiKeyRepository, modelRepository) }
+    val testApiKey: TestApiKeyUseCase by lazy { TestApiKeyUseCase(apiKeyRepository, modelRepository) }
     val observeActiveSetup: ObserveActiveSetupUseCase by lazy {
         ObserveActiveSetupUseCase(settingsRepository, personalityRepository, apiKeyRepository, modelRepository)
     }

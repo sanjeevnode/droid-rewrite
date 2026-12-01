@@ -52,13 +52,14 @@ class ObserveActiveSetupUseCaseTest {
     }
 
     @Test
-    fun defaultModelComesFromCachedList() = runTest {
-        models.setCached(Provider.GEMINI, listOf("gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.5-pro"))
+    fun cachedListGivesASuggestionButNoChosenModel() = runTest {
+        models.setCached(Provider.GEMINI, listOf("gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-pro"))
 
         val setup = observe().first()
 
-        assertEquals("gemini-3.5-pro", setup.model)
-        assertEquals("Gemini 3.5 Pro", setup.modelDisplayName)
+        assertEquals("gemini-3.5-flash-lite", setup.suggestedModel)
+        assertNull(setup.model)
+        assertNull(setup.modelDisplayName)
     }
 
     @Test
@@ -110,12 +111,14 @@ class ObserveActiveSetupUseCaseTest {
     }
 
     @Test
-    fun providerOverrideUsesThatProvidersCachedDefault() = runTest {
+    fun providerOverrideSuggestsFromThatProvidersList() = runTest {
         models.setCached(Provider.OPENAI, listOf("gpt-4.1", "gpt-5", "gpt-5-mini"))
         models.setCached(Provider.GEMINI, listOf("gemini-3.5-flash"))
         settings.update { it.copy(activePersonalityId = openAiPersonality.id) }
 
-        assertEquals("gpt-5", observe().first().model)
+        val setup = observe().first()
+        assertEquals("gpt-5-mini", setup.suggestedModel)
+        assertNull(setup.model)
     }
 
     @Test
@@ -148,7 +151,7 @@ class ObserveActiveSetupUseCaseTest {
 
         assertEquals(4, emissions.size)
         val latest = emissions.last()
-        assertEquals("gemini-3.5-flash", latest.model)
+        assertEquals("gemini-3.5-flash", latest.suggestedModel)
         assertTrue(latest.hasKey)
         assertEquals("starter-shorter", latest.personality.id)
         assertNull(emissions.first().model)
@@ -173,11 +176,20 @@ class ObserveActiveSetupUseCaseTest {
         models.setCached(Provider.GEMINI, listOf("gemini-2.5-flash", "gemini-3.5-flash"))
         models.setCached(Provider.OPENAI, listOf("gpt-5", "gpt-5-mini"))
         models.setCached(Provider.ANTHROPIC, listOf("claude-3-7-sonnet-20250219", "claude-sonnet-4-5"))
-        val rewrite = RewriteTextUseCase(settings, personalities, keys, models, FakeRewriteRepository(), FakeHistoryRepository())
+        settings.update {
+            it.copy(
+                selectedModels = mapOf(
+                    Provider.GEMINI to "gemini-3.5-flash",
+                    Provider.OPENAI to "gpt-5-mini",
+                    Provider.ANTHROPIC to "claude-sonnet-4-5",
+                ),
+            )
+        }
+        val rewrite = RewriteTextUseCase(settings, personalities, keys, FakeRewriteRepository(), FakeHistoryRepository())
         val changes: List<suspend () -> Unit> = listOf(
             {},
             { settings.update { it.copy(activeProvider = Provider.ANTHROPIC) } },
-            { settings.update { it.copy(selectedModels = mapOf(Provider.ANTHROPIC to "claude-opus-4-1")) } },
+            { settings.update { it.copy(selectedModels = it.selectedModels + (Provider.ANTHROPIC to "claude-opus-4-1")) } },
             { settings.update { it.copy(activePersonalityId = openAiPersonality.id) } },
             { personalities.upsert(openAiPersonality.copy(modelOverride = "gpt-5-mini")) },
             { settings.update { it.copy(activePersonalityId = "deleted") } },
@@ -187,7 +199,7 @@ class ObserveActiveSetupUseCaseTest {
             change()
             val started = rewrite("text").first() as RewriteProgress.Started
             val expected = ActiveSetup(started.provider, started.model, started.modelDisplayName, started.personality, hasKey = true)
-            assertEquals(expected, observe().first())
+            assertEquals(expected, observe().first().copy(suggestedModel = null))
         }
     }
 }
