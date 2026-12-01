@@ -32,7 +32,7 @@
     <string name="settings_ask_each_time">Ask each time</string>
     <string name="settings_ask_each_time_summary">Pick a personality before each rewrite</string>
     <string name="settings_auto_replace">Auto-replace</string>
-    <string name="settings_auto_replace_summary">Replace at once, without a preview</string>
+    <string name="settings_auto_replace_summary">Replace at once, without a preview, in apps where you have tapped Replace before</string>
     <string name="settings_keep_history">Keep history</string>
     <string name="settings_keep_history_summary">Last 20 rewrites, encrypted on this device</string>
     <string name="settings_timeout">Timeout</string>

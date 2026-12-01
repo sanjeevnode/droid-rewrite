@@ -90,7 +90,11 @@ class RewriteViewModelTest {
         }
     }
 
-    private fun editable(text: String = ORIGINAL) = RewriteRequest(RewriteSource.Selection, text, readOnly = false)
+    private fun editable(text: String = ORIGINAL, caller: String? = CALLER) =
+        RewriteRequest(RewriteSource.Selection, text, readOnly = false, callerPackage = caller)
+
+    /** Auto-replace on, in [CALLER], where the user has tapped Replace before. */
+    private suspend fun autoReplaceInCaller() = settings.update { it.copy(autoReplace = true, autoReplaceApps = setOf(CALLER)) }
 
     @Test
     fun loadingShowsTheModelAndPersonalityOnceTheRequestStarts() = runTest {
@@ -257,8 +261,36 @@ class RewriteViewModelTest {
 
         viewModel.replace()
         viewModel.replace()
+        advanceUntilIdle()
 
         assertEquals(listOf(RewriteEffect.Succeeded, RewriteEffect.Finish("Hello world.")), effects)
+    }
+
+    @Test
+    fun replaceRemembersTheCallerAsAnAppWhereAutoReplaceMayApply() = runTest {
+        settings.update { it.copy(autoReplaceApps = setOf("com.example.mail")) }
+        val viewModel = viewModel()
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        viewModel.replace()
+        advanceUntilIdle()
+
+        assertEquals(listOf("com.example.mail", CALLER), settings.current.autoReplaceApps.toList())
+    }
+
+    @Test
+    fun autoReplaceShowsThePreviewInAnAppTheUserNeverReplacedIn() = runTest {
+        settings.update { it.copy(autoReplace = true, autoReplaceApps = setOf("com.example.mail")) }
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+
+        viewModel.start(editable(caller = "com.example.unknown"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(RewriteEffect.Succeeded), effects)
+        assertNull(viewModel.closing)
+        assertTrue(viewModel.state.value is RewriteUiState.Result)
     }
 
     @Test
@@ -269,6 +301,7 @@ class RewriteViewModelTest {
         advanceUntilIdle()
 
         viewModel.replace()
+        advanceUntilIdle()
 
         assertEquals(RewriteEffect.Finish("Hello world. \n"), effects.last())
         // What the sheet shows, copies and saves stays trimmed.
@@ -277,7 +310,7 @@ class RewriteViewModelTest {
 
     @Test
     fun autoReplaceKeepsTheWhitespaceAroundTheSelectionToo() = runTest {
-        settings.update { it.copy(autoReplace = true) }
+        autoReplaceInCaller()
         val viewModel = viewModel()
         val effects = effectsOf(viewModel)
 
@@ -303,7 +336,7 @@ class RewriteViewModelTest {
 
     @Test
     fun autoReplaceFinishesAsSoonAsTheResultIsComplete() = runTest {
-        settings.update { it.copy(autoReplace = true) }
+        autoReplaceInCaller()
         val viewModel = viewModel()
         val effects = effectsOf(viewModel)
 
@@ -315,7 +348,7 @@ class RewriteViewModelTest {
 
     @Test
     fun readOnlySourcesNeverReplace() = runTest {
-        settings.update { it.copy(autoReplace = true) }
+        autoReplaceInCaller()
         val requests = listOf(
             RewriteRequest(RewriteSource.Selection, ORIGINAL, readOnly = true),
             RewriteRequest(RewriteSource.Share, ORIGINAL, readOnly = true),
@@ -597,7 +630,7 @@ class RewriteViewModelTest {
 
     @Test
     fun autoReplaceIsRememberedAsTheWayTheSheetCloses() = runTest {
-        settings.update { it.copy(autoReplace = true) }
+        autoReplaceInCaller()
         val viewModel = viewModel()
 
         viewModel.start(editable())
@@ -695,6 +728,7 @@ class RewriteViewModelTest {
 
     private companion object {
         const val MODEL = "gemini-3.5-flash"
+        const val CALLER = "com.example.notes"
         const val ORIGINAL = "hey can u send me the report by tmrw"
     }
 }

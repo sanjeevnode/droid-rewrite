@@ -98,12 +98,14 @@ class RewriteIntentsTest {
     fun aSelectionWhoseCallerExpectsNoResultIsReadOnly() {
         val editable = RewriteRequest(RewriteSource.Selection, "text", readOnly = false)
 
-        assertEquals(editable, editable.forCaller(expectsResult = true))
-        val noResult = editable.forCaller(expectsResult = false)
+        val fromNotes = editable.forCaller("com.example.notes")
+        assertTrue(fromNotes.canReplace)
+        assertEquals("com.example.notes", fromNotes.callerPackage)
+        val noResult = editable.forCaller(null)
         assertFalse(noResult.canReplace)
         assertTrue(noResult.showsReadOnlyNote)
 
         val shared = RewriteRequest(RewriteSource.Share, "text", readOnly = true)
-        assertEquals(shared, shared.forCaller(expectsResult = false))
+        assertEquals(shared, shared.forCaller(null))
     }
 }

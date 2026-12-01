@@ -13,6 +13,7 @@ object AppSettingsJsonMapper : JsonMapper<AppSettings> {
     private const val ACTIVE_PERSONALITY_ID = "activePersonalityId"
     private const val ASK_EACH_TIME = "askEachTime"
     private const val AUTO_REPLACE = "autoReplace"
+    private const val AUTO_REPLACE_APPS = "autoReplaceApps"
     private const val HISTORY_ENABLED = "historyEnabled"
     private const val TIMEOUT_SECONDS = "timeoutSeconds"
     private const val THEME_MODE = "themeMode"
@@ -25,6 +26,7 @@ object AppSettingsJsonMapper : JsonMapper<AppSettings> {
         .put(ACTIVE_PERSONALITY_ID, value.activePersonalityId)
         .put(ASK_EACH_TIME, value.askEachTime)
         .put(AUTO_REPLACE, value.autoReplace)
+        .put(AUTO_REPLACE_APPS, value.autoReplaceApps.toJsonArray())
         .put(HISTORY_ENABLED, value.historyEnabled)
         .put(TIMEOUT_SECONDS, value.timeoutSeconds)
         .put(THEME_MODE, value.themeMode.name)
@@ -40,6 +42,8 @@ object AppSettingsJsonMapper : JsonMapper<AppSettings> {
                 ?: defaults.activePersonalityId,
             askEachTime = json.boolean(ASK_EACH_TIME, defaults.askEachTime),
             autoReplace = json.boolean(AUTO_REPLACE, defaults.autoReplace),
+            autoReplaceApps = json.arrayOrNull(AUTO_REPLACE_APPS)?.strings()?.filter { it.isNotBlank() }?.toSet()
+                ?: defaults.autoReplaceApps,
             historyEnabled = json.boolean(HISTORY_ENABLED, defaults.historyEnabled),
             timeoutSeconds = json.int(TIMEOUT_SECONDS, defaults.timeoutSeconds).takeIf { it > 0 } ?: defaults.timeoutSeconds,
             themeMode = enumOrNull<ThemeMode>(json.stringOrNull(THEME_MODE)) ?: defaults.themeMode,

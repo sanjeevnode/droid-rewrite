@@ -17,6 +17,7 @@ class AppSettingsJsonMapperTest {
         activePersonalityId = "starter-shorter",
         askEachTime = true,
         autoReplace = true,
+        autoReplaceApps = setOf("com.example.notes", "com.example.mail"),
         historyEnabled = false,
         timeoutSeconds = 90,
         themeMode = ThemeMode.DARK,
@@ -41,6 +42,12 @@ class AppSettingsJsonMapperTest {
     fun missingFieldsReadAsDefaults() {
         assertEquals(AppSettings(), read("{}"))
         assertEquals(AppSettings(autoReplace = true), read("""{"autoReplace": true}"""))
+    }
+
+    @Test
+    fun autoReplaceAppsKeepTheirOrderAndDropBlankOrMistypedEntries() {
+        val settings = read("""{"autoReplaceApps": ["com.example.mail", "", 7, "com.example.notes"]}""")
+        assertEquals(listOf("com.example.mail", "com.example.notes"), settings.autoReplaceApps.toList())
     }
 
     @Test

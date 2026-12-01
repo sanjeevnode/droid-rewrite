@@ -16,12 +16,14 @@ enum class RewriteSource {
  * One request to the rewrite sheet: the [text] to rewrite and where it came from. [text] is null only for a
  * clipboard request whose clipboard has not been read yet (Android 10+ allows that only once a window has focus).
  * [privateClip] is true when the clipboard held something marked private (a password): it was not read.
+ * [callerPackage] is the app that takes the result back (the one that started the sheet for a result), if any.
  */
 data class RewriteRequest(
     val source: RewriteSource,
     val text: String?,
     val readOnly: Boolean,
     val privateClip: Boolean = false,
+    val callerPackage: String? = null,
 ) {
     /** True when the calling app takes the result back in place of the selection, so Replace is offered. */
     val canReplace: Boolean get() = source == RewriteSource.Selection && !readOnly
@@ -33,13 +35,16 @@ data class RewriteRequest(
     val needsClipboard: Boolean get() = source == RewriteSource.Clipboard && text == null
 
     /**
-     * This request as its caller can take it. A selection whose app did not start the sheet for a result (a plain
-     * `startActivity`, or `startActivityForResult` with a new task, whose result Android cancels at once) never
-     * receives a replacement: it is treated as read-only, so the sheet offers Copy and never auto-replaces into
-     * nowhere. [expectsResult] is whether the activity has a calling activity.
+     * This request for [callerPackage], the app that started the sheet for a result (the activity's calling
+     * package), or null when none did. A selection without one (a plain `startActivity`, or
+     * `startActivityForResult` with a new task, whose result Android cancels at once) never receives a
+     * replacement: it is treated as read-only, so the sheet offers Copy and never auto-replaces into nowhere.
      */
-    fun forCaller(expectsResult: Boolean): RewriteRequest =
-        if (expectsResult || source != RewriteSource.Selection) this else copy(readOnly = true)
+    fun forCaller(callerPackage: String?): RewriteRequest = when {
+        callerPackage != null -> copy(callerPackage = callerPackage)
+        source == RewriteSource.Selection -> copy(readOnly = true)
+        else -> this
+    }
 
     /** This request with [text] filled in; null (an empty clipboard) becomes empty text. */
     fun withText(text: String?): RewriteRequest = copy(text = text.orEmpty())

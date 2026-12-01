@@ -2,8 +2,10 @@ package com.sanjeevnode.droid_rewrite.presentation.rewrite
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Personality
+import com.sanjeevnode.droid_rewrite.domain.model.withAutoReplaceApp
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.text.SelectionReplacement
@@ -34,7 +36,9 @@ import kotlin.coroutines.cancellation.CancellationException
  * Runs one rewrite for the sheet. [start] takes the request once; the state then moves through
  * [RewriteUiState.Picking] (ask each time) → [RewriteUiState.Loading] → [RewriteUiState.Result] or
  * [RewriteUiState.Error]. Retrying or switching personality cancels the running request first; so does closing.
- * With auto-replace on and an editable source, the sheet closes with the result as soon as it is complete.
+ * With auto-replace on and an editable source, the sheet closes with the result as soon as it is complete, but
+ * only for a caller the user has tapped Replace in before ([AppSettings.autoReplaceApps]): any app can start the
+ * sheet with text of its choosing, and without that it would get the user's rewrites back with no tap at all.
  *
  * [diffDispatcher] computes the Compare diff of long texts off the main thread.
  */
@@ -94,7 +98,7 @@ class RewriteViewModel(
         launchRewrite {
             val askFirst = try {
                 val current = settings.settings.first()
-                autoReplace = current.autoReplace
+                autoReplace = current.autoReplace && request.callerPackage in current.autoReplaceApps
                 personalities = personalityRepository.personalities.first()
                 current.activePersonalityId.takeIf { current.askEachTime && personalities.size > 1 }
             } catch (cancelled: CancellationException) {
@@ -134,9 +138,17 @@ class RewriteViewModel(
         if (compare && current.diff == null) computeDiff(current.text)
     }
 
+    /**
+     * Sends the result back. The caller is remembered first as an app the user replaces in, where auto-replace may
+     * then apply; that is best effort and never holds the result back.
+     */
     override fun replace() {
         val current = mutableState.value as? RewriteUiState.Result ?: return
-        if (current.editable && !current.streaming) replaceWith(current.text)
+        if (finished || !current.editable || current.streaming) return
+        val caller = request?.callerPackage
+        close(replacement(current.text)) {
+            if (caller != null) settings.update { it.withAutoReplaceApp(caller) }
+        }
     }
 
     override fun copy() {
@@ -221,7 +233,7 @@ class RewriteViewModel(
     private fun complete(result: RewriteUiState.Result) {
         mutableState.value = result
         if (autoReplace && result.editable) {
-            replaceWith(result.text)
+            close(replacement(result.text))
         } else {
             effectChannel.trySend(RewriteEffect.Succeeded)
         }
@@ -249,10 +261,11 @@ class RewriteViewModel(
         mutableState.update { if (it is RewriteUiState.Result && it.text == text) it.copy(diff = diff) else it }
 
     /**
-     * Sends [result] back in place of the selection, with the selection's own leading and trailing whitespace,
-     * so the rewrite does not run into the next word or paragraph. Copy, Share and history keep the trimmed text.
+     * The close that sends [result] back in place of the selection, with the selection's own leading and trailing
+     * whitespace, so the rewrite does not run into the next word or paragraph. Copy, Share and history keep the
+     * trimmed text.
      */
-    private fun replaceWith(result: String) = close(RewriteEffect.Finish(SelectionReplacement.of(original, result)))
+    private fun replacement(result: String) = RewriteEffect.Finish(SelectionReplacement.of(original, result))
 
     /** Ends the sheet once: cancels any work and sends [effect]; everything after it is ignored. */
     private fun close(effect: RewriteEffect.Close) {
@@ -260,6 +273,26 @@ class RewriteViewModel(
         closing = effect
         cancelWork()
         effectChannel.trySend(effect)
+    }
+
+    /**
+     * Ends the sheet once like [close], sending [effect] after [beforeClosing] has run. A failure of
+     * [beforeClosing] is ignored: it never keeps the sheet open.
+     */
+    private fun close(effect: RewriteEffect.Close, beforeClosing: suspend () -> Unit) {
+        if (finished) return
+        closing = effect
+        cancelWork()
+        viewModelScope.launch {
+            try {
+                beforeClosing()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Only a convenience for next time; the result still goes back.
+            }
+            effectChannel.send(effect)
+        }
     }
 
     private fun cancelWork() {

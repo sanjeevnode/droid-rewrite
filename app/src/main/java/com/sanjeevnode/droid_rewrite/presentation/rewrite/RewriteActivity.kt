@@ -49,7 +49,7 @@ class RewriteActivity : ComponentActivity() {
         skipWindowAnimations()
         setResult(Activity.RESULT_CANCELED)
         // Only a caller that started the sheet for a result can take the rewrite back in place of its selection.
-        request = intent.toRewriteRequest().forCaller(expectsResult = callingActivity != null)
+        request = intent.toRewriteRequest().forCaller(callingPackage)
         // Recreated while the sheet was animating away: the previous instance never got to close.
         viewModel.closing?.let { closing ->
             close(closing)
