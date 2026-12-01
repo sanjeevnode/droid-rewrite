@@ -44,9 +44,22 @@ class RewriteTextUseCase(
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
 ) {
     /** Rewrites [text] with the personality [personalityId], or the active personality when it is null. */
-    operator fun invoke(text: String, personalityId: String? = null): Flow<RewriteProgress> = flow {
+    operator fun invoke(text: String, personalityId: String? = null): Flow<RewriteProgress> =
+        run(text) { current -> resolvePersonality(personalityId, current) }
+
+    /**
+     * Rewrites [text] with an unsaved [draft] personality (the editor's "Test on sample"). The draft's prompt and
+     * overrides are used as they are. Nothing is saved to history.
+     */
+    fun withDraft(text: String, draft: Personality): Flow<RewriteProgress> = run(text, saveToHistory = false) { draft }
+
+    private fun run(
+        text: String,
+        saveToHistory: Boolean = true,
+        personalityFor: suspend (AppSettings) -> Personality,
+    ): Flow<RewriteProgress> = flow {
         val current = settings.settings.first()
-        val personality = resolvePersonality(personalityId, current)
+        val personality = personalityFor(current)
         val provider = SetupRules.provider(personality, current)
         val apiKey = apiKeys.getKey(provider)?.takeIf { it.isNotBlank() } ?: throw RewriteError.MissingKey(provider)
         val model = SetupRules.chosenModel(personality, current, provider)
@@ -70,7 +83,7 @@ class RewriteTextUseCase(
         if (result.isBlank()) throw RewriteError.EmptyResponse(provider)
         // Saved before Completed is emitted, so a collector that stops at Completed still gets the entry saved.
         // History is best effort: a failed save (for example a full disk) never costs the user their result.
-        if (current.historyEnabled) {
+        if (saveToHistory && current.historyEnabled) {
             saveHistory(
                 HistoryEntry(
                     id = idGenerator(),
