@@ -47,11 +47,12 @@ object RemoteErrorMapper {
 
     /**
      * Maps an error that arrives inside a 2xx event stream (Anthropic `error` events, Gemini and OpenAI
-     * `{"error": …}` chunks). The status comes from the error's `code` or `type`; unknown errors count as 500.
+     * `{"error": …}` chunks). The status comes from the error's numeric `code` when that is an HTTP error status,
+     * else from its `type`; unknown errors count as 500.
      */
     fun fromStreamError(provider: Provider, data: String, model: String?, apiKey: String? = null): RewriteError {
         val error = ProviderError.parse(data)
-        val status = error.code ?: error.type?.let(STATUS_BY_TYPE::get) ?: 500
+        val status = error.code?.takeIf { it in HTTP_ERROR_STATUSES } ?: error.type?.let(STATUS_BY_TYPE::get) ?: 500
         return fromHttp(provider, status, data, model, apiKey)
     }
 
@@ -86,6 +87,7 @@ object RemoteErrorMapper {
     private fun plainTextOf(body: String?): String? =
         body?.trim()?.takeUnless { it.isEmpty() || it.startsWith("<") || it.startsWith("{") || it.startsWith("[") }
 
+    private val HTTP_ERROR_STATUSES = 400..599
     private const val OVERLOADED_TYPE = "overloaded_error"
     private const val REDACTED = "[redacted]"
     private const val MIN_SECRET_LENGTH = 8

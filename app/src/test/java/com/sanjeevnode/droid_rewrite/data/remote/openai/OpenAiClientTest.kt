@@ -90,6 +90,12 @@ class OpenAiClientTest {
     }
 
     @Test
+    fun chunkWithANullErrorFieldIsReadAsText() = runTest {
+        transport.enqueueStream(200, sseData("""{"error": null, "choices": [{"index": 0, "delta": {"content": "Hi"}}]}""", "[DONE]"))
+        assertEquals(listOf("Hi"), rewrite())
+    }
+
+    @Test
     fun unauthorizedIsInvalidKey() = runTest {
         transport.enqueueStream(401, """{"error": {"message": "Incorrect API key provided: sk-proj-****test.", "type": "invalid_request_error", "code": "invalid_api_key"}}""")
 

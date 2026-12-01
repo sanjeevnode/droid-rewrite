@@ -196,6 +196,13 @@ class RemoteErrorMapperTest {
     }
 
     @Test
+    fun streamErrorCodeThatIsNotAnHttpStatusFallsBackToTheType() {
+        val data = """{"error": {"code": 1, "type": "overloaded_error", "message": "Overloaded"}}"""
+        assertEquals(RewriteError.Overloaded(anthropic, "m", "Overloaded", 529), RemoteErrorMapper.fromStreamError(anthropic, data, "m"))
+        assertEquals(RewriteError.Server(openAi, "Oops", 500), RemoteErrorMapper.fromStreamError(openAi, """{"error": {"code": 0, "message": "Oops"}}""", "m"))
+    }
+
+    @Test
     fun unknownStreamErrorsAreServerErrors() {
         assertEquals(RewriteError.Server(openAi, "Oops", 500), RemoteErrorMapper.fromStreamError(openAi, """{"error": {"message": "Oops"}}""", "m"))
     }

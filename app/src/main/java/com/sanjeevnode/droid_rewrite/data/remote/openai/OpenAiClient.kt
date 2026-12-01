@@ -40,7 +40,7 @@ class OpenAiClient(
     /** `choices[0].delta.content` of one chunk; an `error` chunk throws. */
     private fun textOf(event: SseEvent, model: String, apiKey: String): String? {
         val chunk = parseJsonObject(event.data) ?: return null
-        if (chunk.has("error")) throw RemoteErrorMapper.fromStreamError(Provider.OPENAI, event.data, model, apiKey)
+        if (!chunk.isNull("error")) throw RemoteErrorMapper.fromStreamError(Provider.OPENAI, event.data, model, apiKey)
         return chunk.optJSONArray("choices").objects().firstOrNull()
             ?.optJSONObject("delta")
             ?.stringOrNull("content")
