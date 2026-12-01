@@ -71,6 +71,12 @@ class RewriteIntentsTest {
         assertEquals("copied words", read.text)
         assertFalse(read.needsClipboard)
         assertEquals("", request.withText(null).text)
+
+        val private = request.withPrivateClip()
+        assertTrue(private.privateClip)
+        assertEquals("", private.text)
+        assertFalse(private.needsClipboard)
+        assertFalse(read.privateClip)
     }
 
     @Test

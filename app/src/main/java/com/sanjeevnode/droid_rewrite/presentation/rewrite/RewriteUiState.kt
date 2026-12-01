@@ -13,8 +13,11 @@ sealed interface RewriteUiState {
     /** Before the text is known (the clipboard is read once the window has focus). Nothing is drawn. */
     data object Waiting : RewriteUiState
 
-    /** There is no text to rewrite. [source] picks the explanation. */
-    data class Empty(val source: RewriteSource) : RewriteUiState
+    /**
+     * There is no text to rewrite. [source] picks the explanation; [privateClip] says the clipboard held
+     * something marked private (a password), which the sheet neither read nor sent.
+     */
+    data class Empty(val source: RewriteSource, val privateClip: Boolean = false) : RewriteUiState
 
     /** "Ask each time": the user picks the personality first. [activeId] is the one marked as active. */
     data class Picking(

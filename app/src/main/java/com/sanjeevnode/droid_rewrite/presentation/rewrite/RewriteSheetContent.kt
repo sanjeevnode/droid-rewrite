@@ -66,7 +66,7 @@ fun RewriteSheetContent(
             RewriteUiState.Waiting -> Unit
             is RewriteUiState.Working -> WorkingContent(state, events)
             // These have no text card to shrink: they scroll as a whole when large text makes them taller than the sheet.
-            is RewriteUiState.Empty -> ScrollingContent { EmptyContent(state.source, onClose = events::dismiss) }
+            is RewriteUiState.Empty -> ScrollingContent { EmptyContent(state, onClose = events::dismiss) }
             is RewriteUiState.Picking -> ScrollingContent { PickingContent(state, onPick = events::pick) }
             is RewriteUiState.Error -> ScrollingContent { ErrorContent(state.copy, events) }
         }
@@ -79,14 +79,18 @@ private fun ScrollingContent(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun EmptyContent(source: RewriteSource, onClose: () -> Unit) {
-    val body = when (source) {
-        RewriteSource.Selection -> R.string.rewrite_empty_selection
-        RewriteSource.Share -> R.string.rewrite_empty_share
-        RewriteSource.Clipboard -> R.string.rewrite_empty_clipboard
+private fun EmptyContent(state: RewriteUiState.Empty, onClose: () -> Unit) {
+    val title = if (state.privateClip) R.string.rewrite_private_clip_title else R.string.rewrite_empty_title
+    val body = when {
+        state.privateClip -> R.string.rewrite_private_clip_body
+        else -> when (state.source) {
+            RewriteSource.Selection -> R.string.rewrite_empty_selection
+            RewriteSource.Share -> R.string.rewrite_empty_share
+            RewriteSource.Clipboard -> R.string.rewrite_empty_clipboard
+        }
     }
     EmptyState(
-        title = stringResource(R.string.rewrite_empty_title),
+        title = stringResource(title),
         body = stringResource(body),
         actionLabel = stringResource(R.string.rewrite_close),
         onAction = onClose,

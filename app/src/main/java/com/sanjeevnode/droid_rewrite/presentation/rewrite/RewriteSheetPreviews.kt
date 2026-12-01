@@ -126,3 +126,7 @@ private fun ErrorPreview() = SheetPreviewSurface(
 @SheetPreviews
 @Composable
 private fun EmptyPreview() = SheetPreviewSurface(RewriteUiState.Empty(RewriteSource.Clipboard))
+
+@SheetPreviews
+@Composable
+private fun PrivateClipboardPreview() = SheetPreviewSurface(RewriteUiState.Empty(RewriteSource.Clipboard, privateClip = true))

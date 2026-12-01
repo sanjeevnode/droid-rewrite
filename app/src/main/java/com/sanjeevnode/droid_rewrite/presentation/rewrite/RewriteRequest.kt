@@ -15,11 +15,13 @@ enum class RewriteSource {
 /**
  * One request to the rewrite sheet: the [text] to rewrite and where it came from. [text] is null only for a
  * clipboard request whose clipboard has not been read yet (Android 10+ allows that only once a window has focus).
+ * [privateClip] is true when the clipboard held something marked private (a password): it was not read.
  */
 data class RewriteRequest(
     val source: RewriteSource,
     val text: String?,
     val readOnly: Boolean,
+    val privateClip: Boolean = false,
 ) {
     /** True when the calling app takes the result back in place of the selection, so Replace is offered. */
     val canReplace: Boolean get() = source == RewriteSource.Selection && !readOnly
@@ -32,6 +34,9 @@ data class RewriteRequest(
 
     /** This request with [text] filled in; null (an empty clipboard) becomes empty text. */
     fun withText(text: String?): RewriteRequest = copy(text = text.orEmpty())
+
+    /** This request for a clipboard marked private (a password manager's copy): nothing is read, nothing is sent. */
+    fun withPrivateClip(): RewriteRequest = copy(text = "", privateClip = true)
 
     companion object {
         /** The action of the "Rewrite clipboard" shortcut and tile. Declared on RewriteActivity in the manifest. */

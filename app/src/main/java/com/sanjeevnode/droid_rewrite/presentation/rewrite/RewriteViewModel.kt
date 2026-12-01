@@ -85,8 +85,8 @@ class RewriteViewModel(
         if (this.request != null) return
         this.request = request
         val text = request.text
-        if (text.isNullOrBlank()) {
-            mutableState.value = RewriteUiState.Empty(request.source)
+        if (request.privateClip || text.isNullOrBlank()) {
+            mutableState.value = RewriteUiState.Empty(request.source, request.privateClip)
             return
         }
         original = text

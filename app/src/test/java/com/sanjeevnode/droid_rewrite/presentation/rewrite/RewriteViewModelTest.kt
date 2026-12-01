@@ -393,6 +393,23 @@ class RewriteViewModelTest {
     }
 
     @Test
+    fun aPrivateClipboardIsEmptyAndSendsNothing() = runTest {
+        settings.update { it.copy(autoReplace = true) }
+        val request = RewriteRequest(RewriteSource.Clipboard, null, readOnly = true).withPrivateClip()
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+
+        viewModel.start(request)
+        advanceUntilIdle()
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertEquals(RewriteUiState.Empty(RewriteSource.Clipboard, privateClip = true), viewModel.state.value)
+        assertTrue(rewrite.requests.isEmpty())
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
     fun blankInputIsEmptyAndSendsNothing() = runTest {
         for (request in listOf(editable("   \n"), RewriteRequest(RewriteSource.Clipboard, null, readOnly = true).withText(null))) {
             val viewModel = viewModel()

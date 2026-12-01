@@ -30,6 +30,8 @@
     <string name="rewrite_empty_selection">Select some text first.</string>
     <string name="rewrite_empty_clipboard">Your clipboard is empty.</string>
     <string name="rewrite_empty_share">The shared item has no text.</string>
+    <string name="rewrite_private_clip_title">Your clipboard is private</string>
+    <string name="rewrite_private_clip_body">It holds something marked private, like a password, so Rewrite did not read or send it. Copy the text you want to rewrite.</string>
 
     <!-- Errors: a headline that says what happened, then one line that says what to do. -->
     <string name="rewrite_error_missing_key_title">Add your %1$s key</string>

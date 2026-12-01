@@ -198,6 +198,18 @@ class RewriteSheetContentTest {
         assertEquals(listOf("dismiss"), events.calls)
     }
 
+    @Test
+    fun aPrivateClipboardSaysNothingWasSent() {
+        show(RewriteUiState.Empty(RewriteSource.Clipboard, privateClip = true))
+
+        compose.onNodeWithText(string(R.string.rewrite_private_clip_title)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.rewrite_private_clip_body)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.rewrite_empty_clipboard)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.rewrite_close)).performClick()
+
+        assertEquals(listOf("dismiss"), events.calls)
+    }
+
     private fun result(editable: Boolean, note: Boolean = false, streaming: Boolean = false) = RewriteUiState.Result(
         original = ORIGINAL,
         text = RESULT,

@@ -25,7 +25,8 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
  * source app; the sheet animates in and out, the window itself does not.
  *
  * Replace returns the result with `RESULT_OK` and `EXTRA_PROCESS_TEXT`; every other way out returns `RESULT_CANCELED`.
- * The clipboard is read once the window has focus, because Android 10+ only lets the focused app read it.
+ * The clipboard is read once the window has focus, because Android 10+ only lets the focused app read it; a clip
+ * marked private (a password) is not read at all.
  */
 class RewriteActivity : ComponentActivity() {
 
@@ -68,7 +69,8 @@ class RewriteActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && request.needsClipboard && !viewModel.isStarted && viewModel.closing == null) {
-            viewModel.start(request.withText(readClipboardText()))
+            // A copied password must not reach the provider: a private clip is not even read.
+            viewModel.start(if (clipboardIsPrivate()) request.withPrivateClip() else request.withText(readClipboardText()))
         }
     }
 
