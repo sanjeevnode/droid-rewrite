@@ -3,6 +3,8 @@ package com.sanjeevnode.droid_rewrite.presentation.onboarding
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.text.ModelSuggester
+import com.sanjeevnode.droid_rewrite.presentation.settings.Failure
 import com.sanjeevnode.droid_rewrite.presentation.settings.KeyTestState
 
 /**
@@ -14,6 +16,14 @@ data class OnboardingUiState(
     val selectedProvider: Provider = Provider.GEMINI,
     val keyDrafts: Map<Provider, String> = emptyMap(),
     val keyTests: Map<Provider, KeyTestState> = emptyMap(),
+    /** The cached model list of each provider (a passing key test loads it). */
+    val modelsByProvider: Map<Provider, List<String>> = emptyMap(),
+    /** The model the user chose for each provider. The app never chooses one. */
+    val selectedModels: Map<Provider, String> = emptyMap(),
+    /** The providers whose model list is being reloaded. */
+    val modelsLoading: Set<Provider> = emptySet(),
+    /** Why a provider's last model-list reload failed. */
+    val modelErrors: Map<Provider, Failure> = emptyMap(),
     /** The text in the "Try it" field. */
     val tryItText: String = "",
     /** True once Rewrite replaced text in the "Try it" field: the success page shows. */
@@ -27,9 +37,22 @@ data class OnboardingUiState(
 
     val canTestKey: Boolean get() = keyDraft.isNotBlank() && keyTest != KeyTestState.Testing
 
+    /** True once [selectedProvider]'s key passed its test: the user picks a model next. */
+    val showModelPicker: Boolean get() = keyTest is KeyTestState.Valid
+
+    /** The cached models of [selectedProvider]. */
+    val models: List<String> get() = modelsByProvider[selectedProvider].orEmpty()
+
+    /** The model the user chose for [selectedProvider], or null until they pick one. */
+    val selectedModel: String? get() = selectedModels[selectedProvider]?.takeIf { it.isNotBlank() }
+
+    /** The model the app suggests for [selectedProvider]: only a suggestion, the user picks. */
+    val suggestedModel: String? get() = ModelSuggester.suggest(selectedProvider, models)
+
     override fun toString(): String =
         "OnboardingUiState(selectedProvider=$selectedProvider, keyDrafts=<redacted>, keyTests=$keyTests, " +
-            "tryItText=${tryItText.length} chars, succeeded=$succeeded)"
+            "models=${modelsByProvider.mapValues { it.value.size }}, selectedModels=$selectedModels, " +
+            "modelsLoading=$modelsLoading, modelErrors=$modelErrors, tryItText=${tryItText.length} chars, succeeded=$succeeded)"
 }
 
 /** One-off outcomes: haptics and leaving onboarding. */
@@ -58,6 +81,12 @@ interface OnboardingActions {
     fun pasteKey() = Unit
 
     fun testKey() = Unit
+
+    /** The user picked [model] for the selected provider. */
+    fun selectModel(model: String) = Unit
+
+    /** Reloads the selected provider's model list. */
+    fun refreshModels() = Unit
 
     fun openUrl(url: String) = Unit
 

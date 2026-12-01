@@ -48,6 +48,7 @@ import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.presentation.common.PlaygroundTextField
 import com.sanjeevnode.droid_rewrite.presentation.components.ApiKeyField
+import com.sanjeevnode.droid_rewrite.presentation.components.ModelDropdown
 import com.sanjeevnode.droid_rewrite.presentation.components.ProviderSeal
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButton
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonVariant
@@ -56,9 +57,11 @@ import com.sanjeevnode.droid_rewrite.presentation.components.StateLayerIndicatio
 import com.sanjeevnode.droid_rewrite.presentation.components.TileSize
 import com.sanjeevnode.droid_rewrite.presentation.components.effectsSpec
 import com.sanjeevnode.droid_rewrite.presentation.components.spatialSpec
+import com.sanjeevnode.droid_rewrite.presentation.settings.ErrorCopies
 import com.sanjeevnode.droid_rewrite.presentation.settings.ExternalLink
 import com.sanjeevnode.droid_rewrite.presentation.settings.KeyTestState
 import com.sanjeevnode.droid_rewrite.presentation.settings.getKeyLabel
+import com.sanjeevnode.droid_rewrite.presentation.settings.text
 import com.sanjeevnode.droid_rewrite.presentation.settings.toApiKeyStatus
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
@@ -109,7 +112,7 @@ internal fun WelcomeStep() {
     }
 }
 
-/** Step 2: pick a provider, paste its key and test it. A key is optional here. */
+/** Step 2: pick a provider, paste its key, test it and choose a model. A key and a model are optional here. */
 @Composable
 internal fun ProviderStep(state: OnboardingUiState, actions: OnboardingActions) {
     val provider = state.selectedProvider
@@ -167,8 +170,36 @@ internal fun ProviderStep(state: OnboardingUiState, actions: OnboardingActions) 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (state.showModelPicker) ModelPicker(state, actions)
         Text(
             text = stringResource(R.string.onboarding_key_privacy, provider.company),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * The model of a provider whose key just worked: the live list with the app's suggestion tagged and one tap
+ * away. The user picks; Next works without a model too (Home asks for it later).
+ */
+@Composable
+private fun ModelPicker(state: OnboardingUiState, actions: OnboardingActions) {
+    val provider = state.selectedProvider
+    Column(verticalArrangement = Arrangement.spacedBy(RewriteDimens.space8)) {
+        ModelDropdown(
+            models = state.models,
+            selected = state.selectedModel,
+            onSelect = actions::selectModel,
+            loading = provider in state.modelsLoading,
+            onRefresh = actions::refreshModels,
+            error = state.modelErrors[provider]?.let { ErrorCopies.models(it.cause, provider).text() },
+            label = stringResource(R.string.onboarding_model_label, provider.displayName),
+            suggested = state.suggestedModel,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = stringResource(R.string.onboarding_model_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

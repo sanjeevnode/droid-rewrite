@@ -24,6 +24,9 @@
     <string name="onboarding_paid_note">Pay as you go</string>
     <string name="onboarding_key_label">%1$s API key</string>
     <string name="onboarding_key_privacy">Your key is encrypted on this device and sent only to %1$s.</string>
+    <!-- Shown once the key works. The app suggests a model; the user picks it. -->
+    <string name="onboarding_model_label">%1$s model</string>
+    <string name="onboarding_model_help">Rewrite uses this model. You can change it later in Settings.</string>
 
     <!-- Step 3: try it -->
     <string name="onboarding_try_title">Try it now</string>

@@ -3,8 +3,12 @@ package com.sanjeevnode.droid_rewrite.presentation.onboarding
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
+import com.sanjeevnode.droid_rewrite.presentation.settings.Failure
 import com.sanjeevnode.droid_rewrite.presentation.settings.KeyTestState
 import com.sanjeevnode.droid_rewrite.presentation.settings.runKeyTest
 import kotlinx.coroutines.channels.Channel
@@ -12,19 +16,25 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * First-run onboarding: pick a provider and test its key (a working key is saved and its provider becomes the
- * active one), try Rewrite in a practice field, then finish. Skip, Done and Start all mark onboarding as completed.
- * A key is optional: the user can add it later in Settings.
+ * active one), choose that provider's model (the app suggests one; nothing is chosen for the user), try Rewrite
+ * in a practice field, then finish. Skip, Done and Start all mark onboarding as completed. A key and a model are
+ * optional here: the user can add them later in Settings.
  */
 class OnboardingViewModel(
     private val settings: SettingsRepository,
     private val testApiKey: TestApiKeyUseCase,
+    models: ModelRepository,
+    private val refreshModelsUseCase: RefreshModelsUseCase,
     sampleText: String,
 ) : ViewModel() {
 
@@ -43,6 +53,11 @@ class OnboardingViewModel(
         viewModelScope.launch {
             val active = settings.settings.first().activeProvider
             if (!providerChosen) mutableState.update { it.copy(selectedProvider = active) }
+        }
+        val cachedModels = combine(Provider.entries.map { provider -> models.cachedModels(provider).map { provider to it } }) { it.toMap() }
+        viewModelScope.launch {
+            combine(settings.settings, cachedModels) { current, cached -> current.selectedModels to cached }
+                .collect { (selected, cached) -> mutableState.update { it.copy(selectedModels = selected, modelsByProvider = cached) } }
         }
     }
 
@@ -80,6 +95,37 @@ class OnboardingViewModel(
                 now.copy(keyTests = now.keyTests + (provider to if (unchanged) result else KeyTestState.Idle))
             }
             effectChannel.trySend(if (result is KeyTestState.Valid) OnboardingEffect.KeyAccepted else OnboardingEffect.KeyRejected)
+        }
+    }
+
+    /** The user picked [model] for the selected provider. Only the user's tap chooses a model. */
+    fun selectModel(model: String) {
+        val provider = mutableState.value.selectedProvider
+        viewModelScope.launch { settings.update { it.copy(selectedModels = it.selectedModels + (provider to model)) } }
+    }
+
+    /** Reloads the selected provider's model list with its saved key. */
+    fun refreshModels() {
+        val provider = mutableState.value.selectedProvider
+        if (provider in mutableState.value.modelsLoading) return
+        mutableState.update { it.copy(modelsLoading = it.modelsLoading + provider, modelErrors = it.modelErrors - provider) }
+        viewModelScope.launch {
+            val failure = try {
+                refreshModelsUseCase(provider)
+                null
+            } catch (error: RewriteError) {
+                Failure(error)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Failure(null)
+            }
+            mutableState.update { now ->
+                now.copy(
+                    modelsLoading = now.modelsLoading - provider,
+                    modelErrors = if (failure != null) now.modelErrors + (provider to failure) else now.modelErrors - provider,
+                )
+            }
         }
     }
 

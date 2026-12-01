@@ -17,6 +17,7 @@ import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import org.junit.Assert.assertEquals
@@ -33,13 +34,19 @@ class OnboardingScreenTest {
 
     private val settings = FakeSettingsRepository()
     private val keys = FakeApiKeyRepository()
-    private val models = FakeModelRepository(remote = mapOf(Provider.ANTHROPIC to listOf("claude-haiku-5-0", "claude-sonnet-5-5")))
+    private val models = FakeModelRepository(remote = mapOf(Provider.ANTHROPIC to listOf("claude-haiku-5-5", "claude-sonnet-5-5")))
     private var finished = 0
 
     private fun pressBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     private fun showOnboarding(): OnboardingViewModel {
-        val viewModel = OnboardingViewModel(settings, TestApiKeyUseCase(keys, models), SAMPLE)
+        val viewModel = OnboardingViewModel(
+            settings = settings,
+            testApiKey = TestApiKeyUseCase(keys, models),
+            models = models,
+            refreshModelsUseCase = RefreshModelsUseCase(keys, models),
+            sampleText = SAMPLE,
+        )
         compose.setContent {
             RewriteTheme { OnboardingScreen(viewModel = viewModel, onFinished = { finished++ }) }
         }
@@ -133,8 +140,31 @@ class OnboardingScreenTest {
         assertEquals(Provider.ANTHROPIC, settings.current.activeProvider)
         assertEquals("sk-ant-key", keys.savedKey(Provider.ANTHROPIC))
         compose.onAllNodesWithText("Not saved yet. Test the key to save it.").assertCountEquals(0)
+        // The model list appears with the suggestion, but no model is chosen for the user; Next still works.
+        compose.onNodeWithText("Use suggested · claude-haiku-5-5").assertExists()
+        assertTrue(settings.current.selectedModels.isEmpty())
         compose.onNodeWithText("Next").performClick()
         compose.onNodeWithText("Try it now").assertIsDisplayed()
+    }
+
+    @Test
+    fun aModelIsPickedOnTheProviderStepOnceTheKeyWorks() {
+        showOnboarding()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Anthropic").performClick()
+        compose.onAllNodesWithText("Anthropic model", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNode(hasSetTextAction()).performTextInput("sk-ant-key")
+        compose.onNodeWithText("Test key").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("Use suggested · claude-haiku-5-5")).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.onNodeWithText("Use suggested · claude-haiku-5-5").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(mapOf(Provider.ANTHROPIC to "claude-haiku-5-5"), settings.current.selectedModels)
+        compose.onAllNodesWithText("Use suggested · claude-haiku-5-5").assertCountEquals(0)
+        compose.onNodeWithText("claude-haiku-5-5", useUnmergedTree = true).assertExists()
     }
 
     @Test

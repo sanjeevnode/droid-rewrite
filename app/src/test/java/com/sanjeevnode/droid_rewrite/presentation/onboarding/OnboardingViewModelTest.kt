@@ -6,7 +6,9 @@ import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
+import com.sanjeevnode.droid_rewrite.presentation.settings.Failure
 import com.sanjeevnode.droid_rewrite.presentation.settings.KeyTestState
 import com.sanjeevnode.droid_rewrite.presentation.settings.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,13 +28,19 @@ import org.junit.Test
 class OnboardingViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
-    private val claudeModels = listOf("claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5")
+    private val claudeModels = listOf("claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5")
 
     private val settings = FakeSettingsRepository()
     private val keys = FakeApiKeyRepository()
     private val models = FakeModelRepository(remote = mapOf(Provider.ANTHROPIC to claudeModels))
 
-    private fun viewModel() = OnboardingViewModel(settings, TestApiKeyUseCase(keys, models), SAMPLE)
+    private fun viewModel() = OnboardingViewModel(
+        settings = settings,
+        testApiKey = TestApiKeyUseCase(keys, models),
+        models = models,
+        refreshModelsUseCase = RefreshModelsUseCase(keys, models),
+        sampleText = SAMPLE,
+    )
 
     @Test
     fun startsWithTheSampleAndTheActiveProvider() = runTest {
@@ -101,6 +109,79 @@ class OnboardingViewModelTest {
         assertEquals(AppSettings().activeProvider, settings.current.activeProvider)
         assertNull(keys.savedKey(Provider.ANTHROPIC))
         assertEquals(OnboardingEffect.KeyRejected, vm.effects.first())
+    }
+
+    @Test
+    fun workingKeyShowsTheModelListWithASuggestionButChoosesNothing() = runTest {
+        val vm = viewModel()
+        vm.selectProvider(Provider.ANTHROPIC)
+        assertFalse(vm.state.value.showModelPicker)
+        vm.onKeyChange("sk-ant-key")
+
+        vm.testKey()
+
+        val state = vm.state.value
+        assertTrue(state.showModelPicker)
+        assertEquals(claudeModels, state.models)
+        assertEquals("claude-haiku-5-5", state.suggestedModel)
+        assertNull(state.selectedModel)
+        assertTrue(settings.current.selectedModels.isEmpty())
+    }
+
+    @Test
+    fun editingTheKeyAgainHidesTheModelList() = runTest {
+        val vm = viewModel()
+        vm.selectProvider(Provider.ANTHROPIC)
+        vm.onKeyChange("sk-ant-key")
+        vm.testKey()
+
+        vm.onKeyChange("sk-ant-other")
+
+        assertFalse(vm.state.value.showModelPicker)
+    }
+
+    @Test
+    fun pickingAModelSavesItForTheSelectedProvider() = runTest {
+        val vm = viewModel()
+        vm.selectProvider(Provider.ANTHROPIC)
+        vm.onKeyChange("sk-ant-key")
+        vm.testKey()
+
+        vm.selectModel("claude-sonnet-5-5")
+
+        assertEquals(mapOf(Provider.ANTHROPIC to "claude-sonnet-5-5"), settings.current.selectedModels)
+        assertEquals("claude-sonnet-5-5", vm.state.value.selectedModel)
+        assertEquals("claude-haiku-5-5", vm.state.value.suggestedModel)
+    }
+
+    @Test
+    fun refreshReloadsTheListWithTheSavedKey() = runTest {
+        keys.setKey(Provider.ANTHROPIC, "sk-ant-saved")
+        val vm = viewModel()
+        vm.selectProvider(Provider.ANTHROPIC)
+
+        vm.refreshModels()
+
+        assertEquals(listOf(Provider.ANTHROPIC to "sk-ant-saved"), models.refreshes)
+        assertEquals(claudeModels, vm.state.value.models)
+        assertTrue(vm.state.value.modelsLoading.isEmpty())
+        assertTrue(vm.state.value.modelErrors.isEmpty())
+    }
+
+    @Test
+    fun failedRefreshKeepsTheListAndSaysWhy() = runTest {
+        keys.setKey(Provider.ANTHROPIC, "sk-ant-saved")
+        models.setCached(Provider.ANTHROPIC, claudeModels)
+        val failure = RewriteError.Network(Provider.ANTHROPIC, "No route to host")
+        models.failure = failure
+        val vm = viewModel()
+        vm.selectProvider(Provider.ANTHROPIC)
+
+        vm.refreshModels()
+
+        assertEquals(claudeModels, vm.state.value.models)
+        assertEquals(Failure(failure), vm.state.value.modelErrors[Provider.ANTHROPIC])
+        assertTrue(vm.state.value.modelsLoading.isEmpty())
     }
 
     @Test

@@ -60,7 +60,15 @@ import kotlinx.coroutines.launch
 @Composable
 fun OnboardingScreen(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     val sample = stringResource(R.string.onboarding_try_sample)
-    val viewModel = rewriteViewModel { container -> OnboardingViewModel(container.settingsRepository, container.testApiKey, sample) }
+    val viewModel = rewriteViewModel { container ->
+        OnboardingViewModel(
+            settings = container.settingsRepository,
+            testApiKey = container.testApiKey,
+            models = container.modelRepository,
+            refreshModelsUseCase = container.refreshModels,
+            sampleText = sample,
+        )
+    }
     OnboardingScreen(viewModel = viewModel, onFinished = onFinished, modifier = modifier)
 }
 
@@ -86,6 +94,8 @@ internal fun OnboardingScreen(viewModel: OnboardingViewModel, onFinished: () -> 
             override fun onKeyChange(value: String) = viewModel.onKeyChange(value)
             override fun pasteKey() = viewModel.pasteKey(context.readClipboardText())
             override fun testKey() = viewModel.testKey()
+            override fun selectModel(model: String) = viewModel.selectModel(model)
+            override fun refreshModels() = viewModel.refreshModels()
             override fun openUrl(url: String) {
                 context.openUrl(url)
             }
@@ -232,6 +242,7 @@ private fun previewState(succeeded: Boolean = false) = OnboardingUiState(
     selectedProvider = Provider.GEMINI,
     keyDrafts = mapOf(Provider.GEMINI to "AIzaSyExampleKey000000000004f2Q"),
     keyTests = mapOf(Provider.GEMINI to KeyTestState.Valid(41)),
+    modelsByProvider = mapOf(Provider.GEMINI to listOf("gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-pro")),
     tryItText = if (succeeded) "Hi all,\nThe office is closed on Monday for the holiday.\nHave a nice weekend." else "",
     succeeded = succeeded,
 )
