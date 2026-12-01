@@ -26,6 +26,9 @@
     <string name="components_no_models_match">No models match</string>
     <string name="components_refresh_models">Refresh models</string>
     <string name="components_loading_models">Loading models</string>
+    <!-- The app's model suggestion. The app only suggests; the user chooses. -->
+    <string name="components_model_suggested">Suggested</string>
+    <string name="components_use_suggested">Use suggested · %1$s</string>
 
     <!-- Setup card -->
     <string name="components_provider">Provider</string>

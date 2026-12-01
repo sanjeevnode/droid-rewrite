@@ -5,8 +5,12 @@ import android.view.WindowManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -33,20 +37,31 @@ class ModelDropdownTest {
     private val picked = mutableListOf<String>()
     private var refreshes = 0
 
-    private fun setDropdown(models: List<String> = MODELS, loading: Boolean = false, error: String? = null) {
+    private fun setDropdown(
+        models: List<String> = MODELS,
+        loading: Boolean = false,
+        error: String? = null,
+        selected: String? = SELECTED,
+        suggested: String? = null,
+    ) {
         compose.setContent {
             RewriteTheme {
                 ModelDropdown(
                     models = models,
-                    selected = SELECTED,
+                    selected = selected,
                     onSelect = { picked += it },
                     loading = loading,
                     onRefresh = { refreshes++ },
                     error = error,
+                    suggested = suggested,
                 )
             }
         }
     }
+
+    private val suggestedTag get() = context.getString(R.string.components_model_suggested)
+
+    private fun useSuggested(id: String) = context.getString(R.string.components_use_suggested, id)
 
     private val searchBox = hasSetTextAction() and hasAnyAncestor(isPopup())
 
@@ -114,6 +129,48 @@ class ModelDropdownTest {
         assertEquals(1, refreshes)
     }
 
+    @Test
+    fun theSuggestedModelIsTaggedInTheMenuButNeverPickedByItself() {
+        setDropdown(suggested = SUGGESTED)
+        compose.onNodeWithText(suggestedTag).assertDoesNotExist()
+
+        openMenu()
+
+        compose.onNode(hasText(suggestedTag) and hasAnyAncestor(isPopup()), useUnmergedTree = true).assertExists()
+        compose.onNode(hasText(SUGGESTED) and hasAnyAncestor(isPopup()) and hasClickAction()).assertTextContains(suggestedTag)
+        compose.onNode(hasText(SELECTED) and hasAnyAncestor(isPopup()) and hasClickAction()).assert(!hasText(suggestedTag))
+        assertEquals(emptyList<String>(), picked)
+    }
+
+    @Test
+    fun withNothingSelectedTheFieldAsksForAModelAndOffersTheSuggestion() {
+        setDropdown(selected = null, suggested = SUGGESTED)
+
+        compose.onNodeWithText(context.getString(R.string.components_choose_model), useUnmergedTree = true).assertIsDisplayed()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), picked)
+
+        compose.onNodeWithText(useSuggested(SUGGESTED)).performClick()
+
+        assertEquals(listOf(SUGGESTED), picked)
+    }
+
+    @Test
+    fun withAModelSelectedThereIsNoUseSuggestedAction() {
+        setDropdown(selected = SELECTED, suggested = SUGGESTED)
+
+        compose.onNodeWithText(useSuggested(SUGGESTED)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.components_choose_model), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutASuggestionThereIsNoUseSuggestedAction() {
+        setDropdown(selected = null, suggested = null)
+
+        compose.onNodeWithText(context.getString(R.string.components_choose_model), useUnmergedTree = true).assertExists()
+        compose.onAllNodes(hasText(context.getString(R.string.components_use_suggested, ""), substring = true)).assertCountEquals(0)
+    }
+
     /** The layout params of every window the app has open (Robolectric runs the real WindowManagerGlobal). */
     @Suppress("UNCHECKED_CAST")
     private fun windowParams(): List<WindowManager.LayoutParams> {
@@ -125,6 +182,7 @@ class ModelDropdownTest {
 
     private companion object {
         const val SELECTED = "gemini-3.5-flash"
+        const val SUGGESTED = "gemini-3.5-flash-lite"
         const val ERROR = "Could not load models. Check your connection and try again."
         val MODELS = listOf("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-pro", "gemma-4-27b-it")
     }

@@ -4,11 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -17,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +51,11 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTextStyles
  * the top of the menu, and a refresh icon button beside it ([onRefresh]). While [loading] with no models
  * yet it shows a skeleton; while refreshing a list it already has, a progress bar. [error] (what happened
  * and what to do) shows under it with an error icon.
+ *
+ * [suggested] is the model the app suggests (see `ModelSuggester`). It is only ever a suggestion: its row in
+ * the menu carries a "Suggested" tag, and while nothing is selected the field says "Choose a model" and a
+ * one-tap "Use suggested · <id>" action under it picks the suggestion through [onSelect]. Nothing is selected
+ * without the user's tap.
  */
 @Composable
 fun ModelDropdown(
@@ -58,6 +67,7 @@ fun ModelDropdown(
     modifier: Modifier = Modifier,
     error: String? = null,
     label: String = stringResource(R.string.components_model_label),
+    suggested: String? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -84,12 +94,15 @@ fun ModelDropdown(
                     onExpandedChange = { expanded = it && models.isNotEmpty() },
                     modifier = Modifier.weight(1f),
                 ) {
+                    // Read-only, so a new state per selection is all the field needs.
+                    val fieldState = remember(selected) { TextFieldState(selected.orEmpty()) }
                     OutlinedTextField(
-                        value = selected.orEmpty(),
-                        onValueChange = {},
+                        state = fieldState,
                         readOnly = true,
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = RewriteTextStyles.modelId,
+                        // The label stays small above the value, so an empty field can say "Choose a model".
+                        labelPosition = TextFieldLabelPosition.Cutout(isAlwaysMinimized = true),
                         label = { Text(label) },
                         placeholder = {
                             Text(stringResource(if (models.isEmpty()) R.string.components_no_models else R.string.components_choose_model))
@@ -124,6 +137,7 @@ fun ModelDropdown(
                         ModelMenuContent(
                             models = models,
                             selected = selected,
+                            suggested = suggested,
                             query = query,
                             onQueryChange = { query = it },
                             onPick = { id ->
@@ -143,6 +157,13 @@ fun ModelDropdown(
             )
         }
         if (loading && models.isNotEmpty()) RewriteLinearProgress(Modifier.fillMaxWidth())
+        if (selected == null && suggested != null) {
+            RewriteButton(
+                text = stringResource(R.string.components_use_suggested, suggested),
+                onClick = { onSelect(suggested) },
+                variant = RewriteButtonVariant.Tonal,
+            )
+        }
         if (error != null) {
             Row(
                 modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
@@ -160,6 +181,7 @@ fun ModelDropdown(
 private fun ModelMenuContent(
     models: List<String>,
     selected: String?,
+    suggested: String?,
     query: String,
     onQueryChange: (String) -> Unit,
     onPick: (String) -> Unit,
@@ -182,10 +204,20 @@ private fun ModelMenuContent(
             modifier = Modifier.padding(RewriteDimens.space16),
         )
     }
+    val suggestedLabel = stringResource(R.string.components_model_suggested)
     filtered.forEach { id ->
         val isSelected = id == selected
         DropdownMenuItem(
-            text = { Text(id, style = RewriteTextStyles.modelId) },
+            text = {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space8),
+                    verticalArrangement = Arrangement.spacedBy(RewriteDimens.space4),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(id, style = RewriteTextStyles.modelId)
+                    if (id == suggested) RewriteTag(suggestedLabel)
+                }
+            },
             onClick = { onPick(id) },
             trailingIcon = if (isSelected) {
                 { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
@@ -210,13 +242,24 @@ private const val HALF_TURN = 180f
 @ThemePreviews
 @Composable
 private fun ModelDropdownPreview() = PreviewSurface {
+    val models = listOf("gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-pro", "gemma-4-27b-it")
     ModelDropdown(
-        models = listOf("gemini-3.5-flash", "gemini-3.5-pro", "gemma-4-27b-it"),
-        selected = "gemini-3.5-flash",
+        models = models,
+        selected = "gemini-3.8-flash",
         onSelect = {},
         loading = false,
         onRefresh = {},
         modifier = Modifier.fillMaxWidth(),
+        suggested = "gemini-3.8-flash-lite",
+    )
+    ModelDropdown(
+        models = models,
+        selected = null,
+        onSelect = {},
+        loading = false,
+        onRefresh = {},
+        modifier = Modifier.fillMaxWidth(),
+        suggested = "gemini-3.8-flash-lite",
     )
     ModelDropdown(models = emptyList(), selected = null, onSelect = {}, loading = true, onRefresh = {}, modifier = Modifier.fillMaxWidth())
     ModelDropdown(
