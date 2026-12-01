@@ -1,5 +1,6 @@
 package com.sanjeevnode.droid_rewrite.presentation.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,8 +41,9 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTextStyles
  * A failure, explained: an error mark (icon on `errorContainer`, [RewriteShapes.md]), a human [title]
  * ("Gemini is busy right now."), a one-line [message] with the fix, and, when [details] is given, a
  * collapsible "Details" block in monospace (HTTP status and the provider's own message) that can be selected
- * and copied. Actions: Settings (outlined, labelled [settingsLabel]) and Retry (filled), each shown only when
- * its callback is given; without Retry, Settings is the filled main action. The headline is a polite live region.
+ * and copied. Actions: Settings (outlined, labelled [settingsLabel] with [settingsIcon]) and Retry (filled), each
+ * shown only when its callback is given; without Retry, Settings is the filled main action. The headline is a polite
+ * live region.
  */
 @Composable
 fun ErrorPanel(
@@ -53,6 +55,7 @@ fun ErrorPanel(
     onOpenSettings: (() -> Unit)? = null,
     buttonSize: RewriteButtonSize = RewriteButtonSize.Standard,
     settingsLabel: String = stringResource(R.string.components_settings),
+    @DrawableRes settingsIcon: Int = R.drawable.ic_settings,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(RewriteDimens.space16)) {
@@ -76,7 +79,7 @@ fun ErrorPanel(
         }
         if (details != null) ErrorDetails(details)
         if (onRetry != null || onOpenSettings != null) {
-            ErrorActions(onRetry, onOpenSettings, settingsLabel, buttonSize)
+            ErrorActions(onRetry, onOpenSettings, settingsLabel, settingsIcon, buttonSize)
         }
     }
 }
@@ -129,7 +132,13 @@ private fun ErrorDetails(details: String) {
 }
 
 @Composable
-private fun ErrorActions(onRetry: (() -> Unit)?, onOpenSettings: (() -> Unit)?, settingsLabel: String, size: RewriteButtonSize) {
+private fun ErrorActions(
+    onRetry: (() -> Unit)?,
+    onOpenSettings: (() -> Unit)?,
+    settingsLabel: String,
+    @DrawableRes settingsIcon: Int,
+    size: RewriteButtonSize,
+) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space8, Alignment.End),
@@ -141,7 +150,7 @@ private fun ErrorActions(onRetry: (() -> Unit)?, onOpenSettings: (() -> Unit)?, 
                 onClick = onOpenSettings,
                 variant = if (onRetry != null) RewriteButtonVariant.Outlined else RewriteButtonVariant.Filled,
                 size = size,
-                leadingIcon = R.drawable.ic_settings,
+                leadingIcon = settingsIcon,
             )
         }
         if (onRetry != null) {

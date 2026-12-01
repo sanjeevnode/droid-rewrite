@@ -16,6 +16,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sanjeevnode.droid_rewrite.RewriteApplication
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
+import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
+import com.sanjeevnode.droid_rewrite.domain.model.ThemeMode
 import com.sanjeevnode.droid_rewrite.domain.text.RewriteLimits
 import com.sanjeevnode.droid_rewrite.presentation.main.MainActivity
 import com.sanjeevnode.droid_rewrite.presentation.navigation.MainIntentExtras
@@ -41,7 +43,12 @@ class RewriteActivity : ComponentActivity() {
     private val viewModel: RewriteViewModel by viewModels {
         viewModelFactory {
             initializer {
-                RewriteViewModel(container.rewriteText, container.settingsRepository, container.personalityRepository)
+                RewriteViewModel(
+                    rewriteText = container.rewriteText,
+                    settings = container.settingsRepository,
+                    personalityRepository = container.personalityRepository,
+                    storageStatus = container.storageStatus,
+                )
             }
         }
     }
@@ -67,9 +74,15 @@ class RewriteActivity : ComponentActivity() {
 
         setContent {
             // The sheet waits for the settings so it opens in the user's theme instead of flashing the default one.
+            // When they cannot be read (the key store does not answer) it opens in the system's theme to say so.
             val settings: AppSettings? by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
-            settings?.let { current ->
-                RewriteTheme(themeMode = current.themeMode, matchWallpaperColors = current.matchWallpaperColors) {
+            val storage by container.storageStatus.collectAsStateWithLifecycle()
+            val current = settings
+            if (current != null || storage == StorageStatus.UNAVAILABLE) {
+                RewriteTheme(
+                    themeMode = current?.themeMode ?: ThemeMode.SYSTEM,
+                    matchWallpaperColors = current?.matchWallpaperColors ?: false,
+                ) {
                     RewriteSheet(viewModel = viewModel, onClose = ::close)
                 }
             }
@@ -97,6 +110,7 @@ class RewriteActivity : ComponentActivity() {
     private fun close(closing: RewriteEffect.Close) = when (closing) {
         is RewriteEffect.Finish -> finishWith(closing.result)
         RewriteEffect.OpenSettings -> openSettings()
+        RewriteEffect.OpenApp -> openApp()
     }
 
     /** Closes the sheet's window. A non-null [result] replaces the selection in the source app. */
@@ -116,6 +130,12 @@ class RewriteActivity : ComponentActivity() {
     /** Opens the app on its Settings tab, in the app's own task, and closes the sheet. */
     private fun openSettings() {
         startActivity(openSettingsIntent(this))
+        finishWith(null)
+    }
+
+    /** Opens the app in its own task, where saved data that cannot be opened can be reset, and closes the sheet. */
+    private fun openApp() {
+        startActivity(openAppIntent(this))
         finishWith(null)
     }
 
@@ -144,8 +164,11 @@ class RewriteActivity : ComponentActivity() {
          * onNewIntent, so whatever the user had open (an unsaved personality edit, onboarding halfway through)
          * is kept. Clearing the task instead would throw all of that away.
          */
-        internal fun openSettingsIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
-            .putExtra(MainIntentExtras.OPEN, MainIntentExtras.OPEN_SETTINGS)
+        internal fun openSettingsIntent(context: Context): Intent =
+            openAppIntent(context).putExtra(MainIntentExtras.OPEN, MainIntentExtras.OPEN_SETTINGS)
+
+        /** Opens the app where it is, in its own task, the same way as [openSettingsIntent] but on no particular tab. */
+        internal fun openAppIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

@@ -24,8 +24,10 @@ import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteTextUseCase
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -54,6 +56,7 @@ class RewriteSheetTest {
         ),
         settings = settings,
         personalityRepository = personalities,
+        storageStatus = MutableStateFlow(StorageStatus.AVAILABLE),
     )
 
     private var closed: List<RewriteEffect.Close> = emptyList()

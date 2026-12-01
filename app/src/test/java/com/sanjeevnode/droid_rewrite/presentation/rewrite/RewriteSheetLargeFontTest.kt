@@ -213,6 +213,10 @@ class RewriteSheetLargeFontTest {
             calls += "openSettings"
         }
 
+        override fun openApp() {
+            calls += "openApp"
+        }
+
         override fun dismiss() {
             calls += "dismiss"
         }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Personality
+import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
 import com.sanjeevnode.droid_rewrite.domain.model.withAutoReplaceApp
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
@@ -42,12 +43,18 @@ import kotlin.coroutines.cancellation.CancellationException
  * only for a caller the user has tapped Replace in before ([AppSettings.autoReplaceApps]): any app can start the
  * sheet with text of its choosing, and without that it would get the user's rewrites back with no tap at all.
  *
+ * While [storageStatus] says saved data cannot be opened, a sheet that waits for it (before the text is known, or
+ * loading) shows [RewriteUiState.StorageUnavailable] instead of spinning: the reads it waits on only finish once the
+ * key store answers. The work goes on underneath, so the sheet carries on by itself if it does; "Open Rewrite"
+ * ([openApp]) leads to the app's reset.
+ *
  * [diffDispatcher] computes the Compare diff of long texts off the main thread.
  */
 class RewriteViewModel(
     private val rewriteText: RewriteTextUseCase,
     private val settings: SettingsRepository,
     private val personalityRepository: PersonalityRepository,
+    storageStatus: StateFlow<StorageStatus>,
     private val diffDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel(), RewriteSheetEvents {
 
@@ -74,6 +81,11 @@ class RewriteViewModel(
     private var diffJob: Job? = null
     private var copiedJob: Job? = null
 
+    private var storageUnavailable = false
+
+    /** What the sheet shows once storage is available again, while [RewriteUiState.StorageUnavailable] covers it. */
+    private var covered: RewriteUiState? = null
+
     /**
      * How the sheet ends, once it has been told to; null while it is open. The screen gets it once as an effect,
      * hides the sheet and then closes. A screen recreated during that animation (a rotation) never closes on its
@@ -87,17 +99,26 @@ class RewriteViewModel(
     /** True once [start] has been called. The activity reads the clipboard only before that. */
     val isStarted: Boolean get() = request != null
 
+    init {
+        viewModelScope.launch {
+            storageStatus.collect { status ->
+                storageUnavailable = status == StorageStatus.UNAVAILABLE
+                if (!finished) show(covered ?: mutableState.value)
+            }
+        }
+    }
+
     /** Starts the sheet for [request]. Later calls are ignored, so a recreated activity does not rewrite twice. */
     fun start(request: RewriteRequest) {
         if (this.request != null) return
         this.request = request
         val text = request.text
         if (request.privateClip || text.isNullOrBlank()) {
-            mutableState.value = RewriteUiState.Empty(request.source, request.privateClip)
+            show(RewriteUiState.Empty(request.source, request.privateClip))
             return
         }
         if (text.length > RewriteLimits.MAX_INPUT_CHARS) {
-            mutableState.value = RewriteUiState.TooLong(text.length, RewriteLimits.MAX_INPUT_CHARS)
+            show(RewriteUiState.TooLong(text.length, RewriteLimits.MAX_INPUT_CHARS))
             return
         }
         original = text
@@ -116,7 +137,7 @@ class RewriteViewModel(
                 return@launchRewrite
             }
             if (askFirst != null) {
-                mutableState.value = RewriteUiState.Picking(original, personalities, askFirst)
+                show(RewriteUiState.Picking(original, personalities, askFirst))
             } else {
                 // Replaces this job with the rewrite's own; nothing runs here after it.
                 run(personalityId = null)
@@ -167,6 +188,8 @@ class RewriteViewModel(
 
     override fun openSettings() = close(RewriteEffect.OpenSettings)
 
+    override fun openApp() = close(RewriteEffect.OpenApp)
+
     override fun dismiss() = close(RewriteEffect.Finish(null))
 
     /** Shows the sheet's own "Copied" confirmation for [COPIED_MILLIS] (used where the system shows none). */
@@ -195,7 +218,7 @@ class RewriteViewModel(
         model = null
         val request = request ?: return
         val known = personalityId?.let { id -> personalities.firstOrNull { it.id == id } }
-        mutableState.value = loading(request, known, modelDisplayName = null)
+        show(loading(request, known, modelDisplayName = null))
         launchRewrite {
             var started: RewriteProgress.Started? = null
             try {
@@ -205,10 +228,10 @@ class RewriteViewModel(
                             started = progress
                             this@RewriteViewModel.personalityId = progress.personality.id
                             model = progress.model
-                            mutableState.value = loading(request, progress.personality, progress.modelDisplayName)
+                            show(loading(request, progress.personality, progress.modelDisplayName))
                         }
                         is RewriteProgress.Streaming -> if (progress.text.isNotBlank()) {
-                            mutableState.value = result(request, started, known, progress.text, streaming = true)
+                            show(result(request, started, known, progress.text, streaming = true))
                         }
                         is RewriteProgress.Completed -> complete(result(request, started, known, progress.text, streaming = false))
                     }
@@ -237,7 +260,7 @@ class RewriteViewModel(
     }
 
     private fun complete(result: RewriteUiState.Result) {
-        mutableState.value = result
+        show(result)
         if (autoReplace && result.editable) {
             close(replacement(result.text))
         } else {
@@ -246,8 +269,26 @@ class RewriteViewModel(
     }
 
     private fun fail(error: Exception) {
-        mutableState.value = RewriteUiState.Error(RewriteErrorCopy.of(error, model = model, userText = original))
+        show(RewriteUiState.Error(RewriteErrorCopy.of(error, model = model, userText = original)))
         effectChannel.trySend(RewriteEffect.Failed)
+    }
+
+    /**
+     * Shows [next], or, while storage is unavailable and [next] waits for it, [RewriteUiState.StorageUnavailable] in
+     * its place (rejected with a haptic when it first appears). [next] is kept and shown once storage is back.
+     */
+    private fun show(next: RewriteUiState) {
+        val waitsForStorage = next == RewriteUiState.Waiting || next is RewriteUiState.Loading
+        if (storageUnavailable && waitsForStorage) {
+            covered = next
+            if (mutableState.value != RewriteUiState.StorageUnavailable) {
+                mutableState.value = RewriteUiState.StorageUnavailable
+                effectChannel.trySend(RewriteEffect.Failed)
+            }
+        } else {
+            covered = null
+            mutableState.value = next
+        }
     }
 
     private fun computeDiff(text: String) {

@@ -245,6 +245,18 @@ class RewriteSheetContentTest {
         showReadOnlyNote = note,
     )
 
+    @Test
+    fun storageUnavailableExplainsAndOffersOnlyOpenRewrite() {
+        show(RewriteUiState.StorageUnavailable)
+
+        compose.onNodeWithText(string(R.string.rewrite_storage_unavailable_title)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.rewrite_storage_unavailable_message)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.components_retry)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.rewrite_open_app)).performClick()
+
+        assertEquals(listOf("openApp"), events.calls)
+    }
+
     /** Records each event by name, in order. */
     private class RecordingEvents : RewriteSheetEvents {
         val calls = mutableListOf<String>()
@@ -279,6 +291,10 @@ class RewriteSheetContentTest {
 
         override fun openSettings() {
             calls += "openSettings"
+        }
+
+        override fun openApp() {
+            calls += "openApp"
         }
 
         override fun dismiss() {

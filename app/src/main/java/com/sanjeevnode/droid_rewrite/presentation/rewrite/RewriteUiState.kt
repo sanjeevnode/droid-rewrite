@@ -7,7 +7,7 @@ import com.sanjeevnode.droid_rewrite.domain.text.WordDiffResult
 /**
  * What the rewrite sheet shows. The flow is [Picking] (only with "ask each time") → [Loading] → [Result] or
  * [Error]; [Empty] when there is nothing to rewrite, [TooLong] when there is too much. [Waiting] draws nothing
- * while the clipboard is read.
+ * while the clipboard is read. [StorageUnavailable] covers [Waiting] and [Loading] while saved data cannot be opened.
  */
 @Immutable
 sealed interface RewriteUiState {
@@ -79,6 +79,12 @@ sealed interface RewriteUiState {
 
     /** The rewrite failed: what happened and what to do, with Retry and Settings. */
     data class Error(val copy: ErrorCopy) : RewriteUiState
+
+    /**
+     * Saved data (keys, settings) cannot be decrypted because the device's key store does not answer, so the
+     * rewrite cannot start. Nothing was deleted; "Open Rewrite" leads to the app, where the reset is.
+     */
+    data object StorageUnavailable : RewriteUiState
 }
 
 /** One-off things the screen does for the ViewModel. */
@@ -91,6 +97,9 @@ sealed interface RewriteEffect {
 
     /** Open the app's settings and close the sheet. */
     data object OpenSettings : Close
+
+    /** Open the app (where saved data that cannot be opened can be reset) and close the sheet. */
+    data object OpenApp : Close
 
     /** Put [text] on the clipboard, then call [RewriteViewModel.showCopied] if the system shows no confirmation. */
     data class Copy(val text: String) : RewriteEffect
@@ -127,6 +136,9 @@ interface RewriteSheetEvents {
     fun share()
 
     fun openSettings()
+
+    /** Open the app, when saved data cannot be opened. */
+    fun openApp()
 
     /** Close without a result; cancels a running request. */
     fun dismiss()

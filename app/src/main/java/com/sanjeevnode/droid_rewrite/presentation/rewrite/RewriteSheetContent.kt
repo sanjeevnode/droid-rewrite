@@ -72,6 +72,7 @@ fun RewriteSheetContent(
             is RewriteUiState.TooLong -> ScrollingContent { TooLongContent(state, onClose = events::dismiss) }
             is RewriteUiState.Picking -> ScrollingContent { PickingContent(state, onPick = events::pick) }
             is RewriteUiState.Error -> ScrollingContent { ErrorContent(state.copy, events) }
+            RewriteUiState.StorageUnavailable -> ScrollingContent { StorageUnavailableContent(onOpenApp = events::openApp) }
         }
     }
 }
@@ -145,6 +146,22 @@ private fun ErrorContent(copy: ErrorCopy, events: RewriteSheetEvents) {
         onOpenSettings = events::openSettings,
         buttonSize = RewriteButtonSize.Large,
         settingsLabel = stringResource(if (copy.fixInSettings) R.string.rewrite_open_settings else R.string.components_settings),
+        modifier = Modifier
+            .padding(horizontal = SheetSidePadding)
+            .padding(top = RewriteDimens.space8),
+    )
+}
+
+/** Saved data cannot be opened: say so, and lead to the app, where the reset is. Retry would only wait again. */
+@Composable
+private fun StorageUnavailableContent(onOpenApp: () -> Unit) {
+    ErrorPanel(
+        title = stringResource(R.string.rewrite_storage_unavailable_title),
+        message = stringResource(R.string.rewrite_storage_unavailable_message),
+        onOpenSettings = onOpenApp,
+        buttonSize = RewriteButtonSize.Large,
+        settingsLabel = stringResource(R.string.rewrite_open_app),
+        settingsIcon = R.drawable.ic_open_in_new,
         modifier = Modifier
             .padding(horizontal = SheetSidePadding)
             .padding(top = RewriteDimens.space8),

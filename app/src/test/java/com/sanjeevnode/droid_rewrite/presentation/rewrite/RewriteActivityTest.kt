@@ -1,6 +1,7 @@
 package com.sanjeevnode.droid_rewrite.presentation.rewrite
 
 import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
@@ -15,10 +16,16 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.sanjeevnode.droid_rewrite.R
+import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
+import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.presentation.main.MainActivity
 import com.sanjeevnode.droid_rewrite.presentation.navigation.MainIntentExtras
 import com.sanjeevnode.droid_rewrite.testing.TestRewriteApplication
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,7 +36,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 /**
  * The real RewriteActivity on the in-memory fakes, started the way Android starts it from the text-selection
@@ -135,6 +144,48 @@ class RewriteActivityTest {
 
         compose.onNodeWithText(context.getString(R.string.rewrite_replace)).assertDoesNotExist()
         compose.onNodeWithTag(RewriteSheetTags.PRIMARY_ACTION).assertTextEquals(context.getString(R.string.rewrite_copy))
+    }
+
+    /** Settings that never load, as while the store waits for a key store that does not answer. */
+    private fun lockSettings() {
+        fakes.settingsOverride = object : SettingsRepository {
+            override val settings: Flow<AppSettings> = flow { awaitCancellation() }
+            override suspend fun update(transform: (AppSettings) -> AppSettings) = throw IOException("Store unavailable")
+        }
+    }
+
+    private fun awaitText(text: String) {
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun whenSavedDataCannotBeOpenedTheSheetSaysSoAndOpensTheApp() {
+        lockSettings()
+        fakes.storageStatusState.value = StorageStatus.UNAVAILABLE
+        val scenario = launch(readOnly = false)
+
+        awaitText(context.getString(R.string.rewrite_storage_unavailable_title))
+        compose.onNodeWithText(context.getString(R.string.rewrite_open_app)).performClick()
+        awaitFinishing(scenario)
+
+        assertEquals(Activity.RESULT_CANCELED, scenario.result.resultCode)
+        assertTrue(fakes.rewrite.requests.isEmpty())
+        val opened = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
+        assertEquals(MainActivity::class.java.name, opened.component?.className)
+        assertTrue(opened.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertNull(opened.getStringExtra(MainIntentExtras.OPEN))
+    }
+
+    @Test
+    fun aSheetWaitingForItsDataShowsTheNoticeOnceStorageIsUnavailable() {
+        lockSettings()
+        launch(readOnly = false)
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.rewrite_storage_unavailable_title)).assertDoesNotExist()
+
+        fakes.storageStatusState.value = StorageStatus.UNAVAILABLE
+
+        awaitText(context.getString(R.string.rewrite_storage_unavailable_title))
     }
 
     @Test

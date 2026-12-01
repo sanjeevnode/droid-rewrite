@@ -11,6 +11,7 @@ import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.text.RewriteLimits
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiff
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -69,7 +71,10 @@ class RewriteViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = RewriteViewModel(useCase, settings, personalities, diffDispatcher = dispatcher)
+    private val storageStatus = MutableStateFlow(StorageStatus.AVAILABLE)
+
+    private fun viewModel(settings: SettingsRepository = this.settings) =
+        RewriteViewModel(useCase, settings, personalities, storageStatus, diffDispatcher = dispatcher)
 
     private fun TestScope.effectsOf(viewModel: RewriteViewModel): List<RewriteEffect> {
         val effects = mutableListOf<RewriteEffect>()
@@ -291,7 +296,7 @@ class RewriteViewModelTest {
             override suspend fun update(transform: (AppSettings) -> AppSettings) = awaitCancellation()
         }
         for (repository in listOf(failing, hanging)) {
-            val viewModel = RewriteViewModel(useCase, repository, personalities, diffDispatcher = dispatcher)
+            val viewModel = viewModel(repository)
             val effects = effectsOf(viewModel)
             viewModel.start(editable())
             advanceUntilIdle()

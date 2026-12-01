@@ -49,7 +49,10 @@ class FakeAppContainer : AppContainer() {
 
     override val storageResetter: StorageResetter get() = resetter
 
-    override val settingsRepository: SettingsRepository get() = settings
+    /** When set before an activity starts, replaces [settings]: for example settings that never load. */
+    var settingsOverride: SettingsRepository? = null
+
+    override val settingsRepository: SettingsRepository get() = settingsOverride ?: settings
     override val personalityRepository: PersonalityRepository get() = personalities
     override val historyRepository: HistoryRepository get() = history
     override val apiKeyRepository: ApiKeyRepository get() = apiKeys

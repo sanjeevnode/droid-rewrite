@@ -51,6 +51,7 @@ private object PreviewEvents : RewriteSheetEvents {
     override fun copy() = Unit
     override fun share() = Unit
     override fun openSettings() = Unit
+    override fun openApp() = Unit
     override fun dismiss() = Unit
 }
 
@@ -122,6 +123,11 @@ private fun ErrorPreview() = SheetPreviewSurface(
         ),
     ),
 )
+
+@SheetPreviews
+@LargeTextPreviews
+@Composable
+private fun StorageUnavailablePreview() = SheetPreviewSurface(RewriteUiState.StorageUnavailable)
 
 @SheetPreviews
 @Composable
