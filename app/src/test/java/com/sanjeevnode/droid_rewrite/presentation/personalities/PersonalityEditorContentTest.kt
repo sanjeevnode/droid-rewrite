@@ -2,6 +2,9 @@ package com.sanjeevnode.droid_rewrite.presentation.personalities
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -25,7 +28,9 @@ import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteTextUseCase
+import com.sanjeevnode.droid_rewrite.presentation.settings.GatedModelRepository
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -101,12 +106,43 @@ class PersonalityEditorContentTest {
         val useSuggested = context.getString(R.string.components_use_suggested, "claude-haiku-5-5")
         compose.onNodeWithText(useSuggested).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(string(R.string.personalities_editor_model_required), useUnmergedTree = true).assertExists()
+        // A model still to choose is a neutral note, not an error the user has not made yet.
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error), useUnmergedTree = true).assertCountEquals(0)
 
         compose.onNodeWithText(useSuggested).performClick()
 
         compose.onNodeWithText(useSuggested).assertDoesNotExist()
         compose.onNodeWithText(string(R.string.personalities_editor_model_required), useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("claude-haiku-5-5", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun noModelNoteShowsWhileTheListIsStillLoading() {
+        val gated = GatedModelRepository(FakeModelRepository(remote = mapOf(Provider.OPENAI to listOf("gpt-6.2"))))
+        runBlocking { keys.setKey(Provider.OPENAI, "sk-key") }
+        val viewModel = PersonalityEditorViewModel(
+            personalityId = "starter-shorter",
+            personalities = personalities,
+            models = gated,
+            refreshModelsUseCase = RefreshModelsUseCase(keys, gated),
+            rewriteText = RewriteTextUseCase(settings, personalities, keys, FakeRewriteRepository(), FakeHistoryRepository()),
+            savedState = SavedStateHandle(),
+            newId = { "new-id" },
+        )
+        compose.setContent {
+            RewriteTheme {
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                PersonalityEditorContent(state = state, actions = viewModel, onClose = { closed++ })
+            }
+        }
+        compose.runOnIdle { viewModel.setProvider(Provider.OPENAI) }
+
+        compose.onNodeWithText(string(R.string.personalities_editor_model_required), useUnmergedTree = true).assertDoesNotExist()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error), useUnmergedTree = true).assertCountEquals(0)
+
+        gated.open()
+        compose.waitForIdle()
+        compose.onNodeWithText(string(R.string.personalities_editor_model_required), useUnmergedTree = true).assertExists()
     }
 
     @Test

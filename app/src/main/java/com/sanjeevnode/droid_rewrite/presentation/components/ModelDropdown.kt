@@ -50,7 +50,8 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTextStyles
  * Picks a model from the live list: an exposed drop-down showing [selected] in monospace, a search box at
  * the top of the menu, and a refresh icon button beside it ([onRefresh]). While [loading] with no models
  * yet it shows a skeleton; while refreshing a list it already has, a progress bar. [error] (what happened
- * and what to do) shows under it with an error icon.
+ * and what to do) shows under it with an error icon. [helperText] is a neutral note in the same place, for a
+ * choice still to make rather than something that went wrong; [error] wins when both are given.
  *
  * [suggested] is the model the app suggests (see `ModelSuggester`). It is only ever a suggestion: its row in
  * the menu carries a "Suggested" tag, and while nothing is selected the field says "Choose a model" and a
@@ -68,6 +69,7 @@ fun ModelDropdown(
     error: String? = null,
     label: String = stringResource(R.string.components_model_label),
     suggested: String? = null,
+    helperText: String? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -173,6 +175,8 @@ fun ModelDropdown(
                 Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = scheme.error, modifier = Modifier.size(RewriteDimens.iconSmall))
                 Text(error, style = MaterialTheme.typography.bodySmall, color = scheme.error)
             }
+        } else if (helperText != null) {
+            Text(helperText, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
     }
 }

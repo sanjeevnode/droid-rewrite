@@ -193,15 +193,18 @@ internal fun ModelOverrideFields(
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            val loadError = state.modelLoadError?.let { errorCopy(it.error).oneLine }
-            val missingModel = stringResource(R.string.personalities_editor_model_required).takeIf { !state.draft.overrideValid }
+            // A model still to choose is a step, not a mistake: it is a neutral note (Save says the rest by being
+            // disabled), and only once the list is there to choose from.
+            val missingModel = stringResource(R.string.personalities_editor_model_required)
+                .takeIf { !state.draft.overrideValid && !state.modelsLoading }
             ModelDropdown(
                 models = state.models,
                 selected = state.draft.modelOverride,
                 onSelect = actions::setModel,
                 loading = state.modelsLoading,
                 onRefresh = actions::refreshModels,
-                error = loadError ?: missingModel,
+                error = state.modelLoadError?.let { errorCopy(it.error).oneLine },
+                helperText = missingModel,
                 label = stringResource(R.string.personalities_editor_model),
                 suggested = state.suggestedModel,
                 modifier = Modifier.fillMaxWidth(),
