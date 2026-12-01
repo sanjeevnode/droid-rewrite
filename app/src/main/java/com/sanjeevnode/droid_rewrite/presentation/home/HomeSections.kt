@@ -95,6 +95,47 @@ internal fun NoKeyCallout(onAddKey: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
+ * The call to action when the next rewrite's [provider] has no key but another provider has one. It offers
+ * [switchTo] (a provider with a key) and adding the key. [overridingPersonality] names the personality whose
+ * override picks [provider]; switching the global provider would not help then, so only "Add key" is offered.
+ */
+@Composable
+internal fun ProviderNeedsKeyCallout(
+    provider: Provider,
+    overridingPersonality: String?,
+    switchTo: Provider?,
+    onUse: (Provider) -> Unit,
+    onAddKey: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val name = provider.displayName
+    HomeCallout(
+        icon = R.drawable.ic_key,
+        title = stringResource(R.string.home_provider_needs_key_title, name),
+        body = if (overridingPersonality != null) {
+            stringResource(R.string.home_provider_needs_key_override_body, overridingPersonality, name)
+        } else {
+            stringResource(R.string.home_provider_needs_key_body, name)
+        },
+        modifier = modifier,
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space8),
+            verticalArrangement = Arrangement.spacedBy(RewriteDimens.space8),
+        ) {
+            RewriteButton(text = stringResource(R.string.home_no_key_action), onClick = onAddKey, leadingIcon = R.drawable.ic_key)
+            if (overridingPersonality == null && switchTo != null) {
+                RewriteButton(
+                    text = stringResource(R.string.home_use_provider, switchTo.displayName),
+                    onClick = { onUse(switchTo) },
+                    variant = RewriteButtonVariant.Outlined,
+                )
+            }
+        }
+    }
+}
+
+/**
  * The call to action when the next rewrite's provider has a key but no model is chosen. The provider's model
  * list is right here, with the app's [suggested] model tagged and one tap away ("Use suggested"); nothing is
  * chosen until the user picks ([onSelect]). [onRefresh] reloads the list.

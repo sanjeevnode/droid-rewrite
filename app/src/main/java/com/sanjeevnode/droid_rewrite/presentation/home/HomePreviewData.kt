@@ -75,6 +75,13 @@ internal object HomePreviewData {
         selectedModels = emptyMap(),
     )
 
+    /** Gemini is active but has no key, while Anthropic has one: Home offers Anthropic and adding the key. */
+    val needsKey = state.copy(
+        setup = ActiveSetup(Provider.GEMINI, null, null, DefaultPersonalities.plainEnglish, hasKey = false),
+        configuredProviders = setOf(Provider.ANTHROPIC),
+        selectedModels = emptyMap(),
+    )
+
     val empty = HomeUiState(
         loading = false,
         setup = ActiveSetup(Provider.GEMINI, null, null, DefaultPersonalities.plainEnglish, hasKey = false),

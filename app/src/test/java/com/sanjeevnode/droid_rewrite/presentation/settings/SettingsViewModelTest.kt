@@ -66,9 +66,10 @@ class SettingsViewModelTest {
         assertEquals(60, state.timeoutSeconds)
         assertEquals(ThemeMode.LIGHT, state.themeMode)
         assertEquals(listOf(Provider.OPENAI), state.providers.filter { it.expanded }.map { it.provider })
-        assertEquals(ProviderTag.Active, vm.card(Provider.OPENAI).tag)
-        assertEquals(ProviderTag.KeySaved, vm.card(Provider.ANTHROPIC).tag)
-        assertEquals(ProviderTag.NoKey, vm.card(Provider.GEMINI).tag)
+        // OpenAI is active without a key: the card says both, since the missing key stops the next rewrite.
+        assertEquals(listOf(ProviderTag.Active, ProviderTag.NoKey), vm.card(Provider.OPENAI).tags)
+        assertEquals(listOf(ProviderTag.KeySaved), vm.card(Provider.ANTHROPIC).tags)
+        assertEquals(listOf(ProviderTag.NoKey), vm.card(Provider.GEMINI).tags)
     }
 
     @Test
@@ -241,7 +242,7 @@ class SettingsViewModelTest {
         assertNull(keys.savedKey(Provider.ANTHROPIC))
         assertFalse(anthropic.hasKey)
         assertEquals("", anthropic.keyDraft)
-        assertEquals(ProviderTag.NoKey, anthropic.tag)
+        assertEquals(listOf(ProviderTag.NoKey), anthropic.tags)
     }
 
     @Test
@@ -360,6 +361,41 @@ class SettingsViewModelTest {
 
         assertEquals(mapOf(Provider.GEMINI to "gemini-3.8-flash"), settings.current.selectedModels)
         assertEquals("gemini-3.8-flash", vm.card(Provider.GEMINI).selectedModel)
+    }
+
+    @Test
+    fun anActiveProviderWithAKeyIsTaggedActiveOnly() = runTest {
+        keys.setKey(Provider.GEMINI, "AIza-saved")
+        val vm = viewModel()
+        observe(vm)
+
+        assertEquals(listOf(ProviderTag.Active), vm.card(Provider.GEMINI).tags)
+    }
+
+    @Test
+    fun aPassingKeyIsUsedWhenTheActiveProviderHasNoKey() = runTest {
+        val vm = viewModel(FakeModelRepository(remote = mapOf(Provider.OPENAI to listOf("gpt-6.2"))))
+        observe(vm)
+
+        vm.onKeyChange(Provider.OPENAI, "sk-openai")
+        vm.testKey(Provider.OPENAI)
+        advanceUntilIdle()
+
+        assertEquals(Provider.OPENAI, settings.current.activeProvider)
+        assertEquals(listOf(ProviderTag.Active), vm.card(Provider.OPENAI).tags)
+    }
+
+    @Test
+    fun aPassingKeyLeavesAnActiveProviderThatHasAKeyAlone() = runTest {
+        keys.setKey(Provider.GEMINI, "AIza-saved")
+        val vm = viewModel(FakeModelRepository(remote = mapOf(Provider.OPENAI to listOf("gpt-6.2"))))
+        observe(vm)
+
+        vm.onKeyChange(Provider.OPENAI, "sk-openai")
+        vm.testKey(Provider.OPENAI)
+        advanceUntilIdle()
+
+        assertEquals(Provider.GEMINI, settings.current.activeProvider)
     }
 
     @Test

@@ -8,6 +8,12 @@
     <string name="home_no_key_body">Rewrite needs a Gemini, OpenAI or Anthropic key. It stays on this device.</string>
     <string name="home_no_key_action">Add key</string>
 
+    <!-- The provider the next rewrite uses has no key, but another provider has one -->
+    <string name="home_provider_needs_key_title">%1$s has no key</string>
+    <string name="home_provider_needs_key_body">Rewrite uses %1$s, but no key is saved for it. Add one, or switch to a provider that has a key.</string>
+    <string name="home_provider_needs_key_override_body">“%1$s” uses %2$s, but no key is saved for it. Add one, or change the personality.</string>
+    <string name="home_use_provider">Use %1$s</string>
+
     <!-- A key but no model chosen yet -->
     <string name="home_no_model_title_a">Choose a %1$s model</string>
     <string name="home_no_model_title_an">Choose an %1$s model</string>

@@ -26,7 +26,8 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTextStyles
 
 /**
  * The Home screen's "current setup" card: the active provider (seal, name and model id in monospace) and
- * the active personality (stamped tile and name). Each half is its own 72dp row that opens a picker.
+ * the active personality (stamped tile and name). Each half is its own 72dp row that opens a picker. Without
+ * [hasKey] the provider row says "No key" in place of the model: that is what stops a rewrite first.
  */
 @Composable
 fun SetupCard(
@@ -37,13 +38,17 @@ fun SetupCard(
     onProviderClick: () -> Unit,
     onPersonalityClick: () -> Unit,
     modifier: Modifier = Modifier,
+    hasKey: Boolean = true,
 ) {
     RewriteCard(modifier = modifier, contentPadding = PaddingValues(0.dp)) {
         SetupRow(
             overline = stringResource(R.string.components_provider),
             title = provider.displayName,
-            subtitle = modelId ?: stringResource(R.string.components_no_model_chosen),
-            subtitleIsModelId = modelId != null,
+            subtitle = when {
+                !hasKey -> stringResource(R.string.components_no_key)
+                else -> modelId ?: stringResource(R.string.components_no_model_chosen)
+            },
+            subtitleIsModelId = hasKey && modelId != null,
             onClick = onProviderClick,
             onClickLabel = stringResource(R.string.components_change_provider),
             leading = { ProviderSeal(provider) },

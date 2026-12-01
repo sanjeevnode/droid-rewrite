@@ -71,7 +71,8 @@ class SettingsScreenTest {
         compose.onNodeWithText(OPENAI_HELPER, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("API key", useUnmergedTree = true).assertCountEquals(2)
         compose.onNodeWithText("Get an OpenAI key").assertExists()
-        compose.onNodeWithText("Use OpenAI").assertExists()
+        // A provider without a key cannot be used yet: its first passing key makes it active instead.
+        compose.onAllNodesWithText("Use OpenAI").assertCountEquals(0)
     }
 
     @Test
@@ -132,6 +133,10 @@ class SettingsScreenTest {
 
     @Test
     fun useProviderMakesItActive() {
+        runBlocking {
+            keys.setKey(Provider.GEMINI, "AIza-saved")
+            keys.setKey(Provider.OPENAI, "sk-saved")
+        }
         showSettings()
 
         compose.onNodeWithText("OpenAI").performScrollTo().performClick()

@@ -48,11 +48,16 @@ data class ProviderUiState(
     /** The cheapest current model in [models], shown as "Suggested". Never selected automatically. */
     val suggestedModel: String? = null,
 ) {
-    val tag: ProviderTag
+    /**
+     * The card's tags: "Active" for the provider rewrites use, then whether it has a key. The active provider
+     * shows "No key" too when it has none, since that is what will stop the next rewrite.
+     */
+    val tags: List<ProviderTag>
         get() = when {
-            active -> ProviderTag.Active
-            hasKey -> ProviderTag.KeySaved
-            else -> ProviderTag.NoKey
+            active && hasKey -> listOf(ProviderTag.Active)
+            active -> listOf(ProviderTag.Active, ProviderTag.NoKey)
+            hasKey -> listOf(ProviderTag.KeySaved)
+            else -> listOf(ProviderTag.NoKey)
         }
 
     /** "Test key" works only on a non-blank key and not while a test runs. */

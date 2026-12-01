@@ -34,6 +34,7 @@
     <string name="components_provider">Provider</string>
     <string name="components_personality">Personality</string>
     <string name="components_no_model_chosen">No model chosen</string>
+    <string name="components_no_key">No key</string>
     <string name="components_change_provider">Change provider and model</string>
     <string name="components_change_personality">Change personality</string>
 

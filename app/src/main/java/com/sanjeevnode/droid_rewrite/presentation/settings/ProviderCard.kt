@@ -97,7 +97,7 @@ private fun ProviderHeader(state: ProviderUiState, onToggle: () -> Unit) {
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(name, style = MaterialTheme.typography.titleMedium)
-            ProviderStatusTag(state.tag)
+            state.tags.forEach { ProviderStatusTag(it) }
         }
         Icon(
             painter = painterResource(R.drawable.ic_expand_more),
@@ -188,7 +188,9 @@ private fun ProviderDetails(state: ProviderUiState, actions: SettingsActions) {
                 text = stringResource(getKeyLabel(provider), provider.displayName),
                 onClick = { actions.openUrl(provider.keyPageUrl) },
             )
-            if (!state.active) {
+            // Only a provider with a key can be used; the first key that passes a test is used on its own when the
+            // active provider has none.
+            if (!state.active && state.hasKey) {
                 RewriteButton(
                     text = stringResource(R.string.settings_use_provider, provider.displayName),
                     onClick = { actions.useProvider(provider) },

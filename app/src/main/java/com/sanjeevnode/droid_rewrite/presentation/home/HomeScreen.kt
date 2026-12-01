@@ -197,11 +197,19 @@ private fun SetupSection(
     }
     when {
         !state.hasAnyKey -> NoKeyCallout(onAddKey = onOpenSettings)
+        state.needsKey -> ProviderNeedsKeyCallout(
+            provider = setup.provider,
+            overridingPersonality = setup.personality.name.takeIf { setup.personality.providerOverride != null },
+            switchTo = state.keyedAlternative,
+            onUse = actions::selectProvider,
+            onAddKey = onOpenSettings,
+        )
         state.needsModel -> NeedsModelCallout(state, setup.provider, setup.suggestedModel, actions)
     }
     SetupCard(
         provider = setup.provider,
         modelId = setup.model,
+        hasKey = setup.hasKey,
         personalityName = setup.personality.name,
         personalityIcon = setup.personality.icon,
         onProviderClick = onProviderClick,
@@ -318,6 +326,10 @@ private fun HomeEmptyPreview() = HomePreview(ThemeMode.LIGHT, HomePreviewData.em
 @Preview(name = "Home, choose a model, dark", showBackground = true, widthDp = 360, heightDp = 900)
 @Composable
 private fun HomeNeedsModelPreview() = HomePreview(ThemeMode.DARK, HomePreviewData.needsModel)
+
+@Preview(name = "Home, active provider has no key", showBackground = true, widthDp = 360, heightDp = 900)
+@Composable
+private fun HomeNeedsKeyPreview() = HomePreview(ThemeMode.LIGHT, HomePreviewData.needsKey)
 
 @Composable
 private fun HomePreview(themeMode: ThemeMode, state: HomeUiState) {

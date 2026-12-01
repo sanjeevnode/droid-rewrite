@@ -47,6 +47,20 @@ data class HomeUiState(
     fun suggestedModelFor(provider: Provider): String? = ModelSuggester.suggest(provider, modelsFor(provider))
 
     /**
+     * True when the next rewrite would fail for want of a key: its provider has none, while another provider has
+     * one (with no key at all, Home leads with "Add an API key to start" instead).
+     */
+    val needsKey: Boolean get() = hasAnyKey && setup?.hasKey == false
+
+    /**
+     * The provider with a key that Home offers to switch to when [needsKey], or null when switching would not
+     * help: the next rewrite's provider is a personality's override, not the global one.
+     */
+    val keyedAlternative: Provider?
+        get() = setup?.takeIf { it.personality.providerOverride == null }
+            ?.let { current -> configuredProviders.firstOrNull { it != current.provider } }
+
+    /**
      * True when the next rewrite would fail for want of a model: its provider has a key but no model is chosen.
      * Home then asks the user to choose one, offering the suggestion.
      */

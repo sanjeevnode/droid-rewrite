@@ -1,6 +1,7 @@
 package com.sanjeevnode.droid_rewrite.presentation.home
 
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -36,7 +37,12 @@ class HomeContentTest {
 
     private val chosenModels = mutableListOf<Pair<Provider, String>>()
     private val refreshed = mutableListOf<Provider>()
+    private val usedProviders = mutableListOf<Provider>()
     private val actions = object : HomeActions by HomePreviewData.actions {
+        override fun selectProvider(provider: Provider) {
+            usedProviders += provider
+        }
+
         override fun selectModel(provider: Provider, model: String) {
             chosenModels += provider to model
         }
@@ -81,6 +87,39 @@ class HomeContentTest {
         compose.onNodeWithText(context.getString(R.string.home_no_key_title)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.home_no_key_action)).performClick()
         assertEquals(listOf("settings"), opened)
+    }
+
+    @Test
+    fun anActiveProviderWithoutAKeyIsFlaggedWhileAnotherHasOne() {
+        val noGeminiKey = readyState.copy(
+            setup = ActiveSetup(Provider.GEMINI, null, null, DefaultPersonalities.plainEnglish, hasKey = false),
+            configuredProviders = setOf(Provider.OPENAI),
+        )
+        setHome(noGeminiKey)
+
+        compose.onNodeWithText("Gemini has no key").assertIsDisplayed()
+        compose.onNodeWithText("No key", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(context.getString(R.string.components_no_model_chosen), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Use OpenAI").performClick()
+        assertEquals(listOf(Provider.OPENAI), usedProviders)
+        compose.onNodeWithText(context.getString(R.string.home_no_key_action)).performClick()
+        assertEquals(listOf("settings"), opened)
+    }
+
+    @Test
+    fun aPersonalityOverrideWithoutAKeyOffersOnlyAddingTheKey() {
+        val shorter = DefaultPersonalities.initial.first { !it.builtIn }.copy(providerOverride = Provider.ANTHROPIC, modelOverride = "claude-haiku-5-5")
+        setHome(
+            readyState.copy(
+                setup = ActiveSetup(Provider.ANTHROPIC, "claude-haiku-5-5", "Claude Haiku 5.5", shorter, hasKey = false),
+                configuredProviders = setOf(Provider.GEMINI),
+            ),
+        )
+
+        compose.onNodeWithText("Anthropic has no key").assertIsDisplayed()
+        compose.onNodeWithText("“${shorter.name}” uses Anthropic, but no key is saved for it. Add one, or change the personality.")
+            .assertIsDisplayed()
+        compose.onAllNodesWithText("Use Gemini").assertCountEquals(0)
     }
 
     @Test

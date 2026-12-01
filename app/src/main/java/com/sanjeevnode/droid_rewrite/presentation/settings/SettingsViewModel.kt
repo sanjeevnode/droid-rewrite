@@ -121,11 +121,21 @@ class SettingsViewModel(
             if (result is KeyTestState.Valid) {
                 // The new list is cached: clear an old loading error, but leave a refresh that is still running alone.
                 modelLoads.update { it + (provider to it.getValue(provider).copy(error = null)) }
+                useIfActiveHasNoKey(provider)
                 feedback.trySend(KeyFeedback.Accepted)
             } else {
                 feedback.trySend(KeyFeedback.Rejected)
             }
         }
+    }
+
+    /**
+     * Makes [provider], whose key just passed, the one rewrites use when the active provider has no key: otherwise
+     * the next rewrite would fail with "Add your key" right after the user added one.
+     */
+    private suspend fun useIfActiveHasNoKey(provider: Provider) {
+        val withKeys = apiKeys.configuredProviders.first()
+        settings.update { current -> if (current.activeProvider in withKeys) current else current.copy(activeProvider = provider) }
     }
 
     /**
