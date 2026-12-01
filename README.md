@@ -91,8 +91,13 @@ use **Test on sample** in the editor.
   AES-256-GCM, with a key that lives in the Android Keystore and cannot be exported.
 - App data is excluded from cloud backups and device-to-device transfer.
 - Rewrite never logs your keys or your text. It has no ads, no tracking and no analytics.
-- Rewrite resets its data only when the device has really lost its key, for example after a restore to a new phone.
-  If Android's key store stops answering for a while, Rewrite keeps your data and tries again.
+- Rewrite resets saved data by itself only when a saved file can no longer be decrypted or read, for example
+  because it is damaged. It resets only that file, to its defaults, and tells you.
+- If Android's key store stops answering, Rewrite shows **Can't open your data**. Your data is kept, but you cannot
+  save changes until the key store answers again. Rewrite keeps trying by itself; restarting the phone often helps.
+  The rewrite sheet shows the same message, with **Open Rewrite**.
+- As a last resort, **Reset app data** on that screen deletes the encryption key and all saved data: API keys,
+  personalities, history and settings. It asks you first. Rewrite then starts again with onboarding.
 
 ## Known limits
 
