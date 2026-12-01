@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rewrite</string>
+    <!-- Label of the item in Android's text-selection menu and the share sheet. -->
+    <string name="process_text_label">Rewrite</string>
+    <string name="shortcut_clipboard_short">Rewrite clipboard</string>
+    <string name="shortcut_clipboard_long">Rewrite the text on your clipboard</string>
+    <string name="shortcut_clipboard_disabled">Rewrite is not available</string>
+    <string name="tile_label">Rewrite clipboard</string>
+</resources>
