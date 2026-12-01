@@ -1,0 +1,125 @@
+package com.sanjeevnode.droid_rewrite.presentation.rewrite
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.sanjeevnode.droid_rewrite.R
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.testing.TestRewriteApplication
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The real RewriteActivity on the in-memory fakes, started the way Android starts it from the text-selection
+ * menu: the result streams in, Replace hands it back to the source app, and every other way out cancels.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestRewriteApplication::class)
+class RewriteActivityTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val fakes get() = TestRewriteApplication.fakes
+    private var scenario: ActivityScenario<RewriteActivity>? = null
+
+    @Before
+    fun setUp() = runBlocking {
+        fakes.apiKeys.setKey(Provider.GEMINI, "gemini-key")
+        fakes.settings.update { it.copy(selectedModels = mapOf(Provider.GEMINI to MODEL)) }
+        fakes.rewrite.deltas = listOf("Can you send ", "the report?")
+    }
+
+    @After
+    fun tearDown() {
+        scenario?.close()
+    }
+
+    private fun launch(readOnly: Boolean): ActivityScenario<RewriteActivity> {
+        val intent = Intent(context, RewriteActivity::class.java)
+            .setAction(Intent.ACTION_PROCESS_TEXT)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, ORIGINAL)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, readOnly)
+        return ActivityScenario.launchActivityForResult<RewriteActivity>(intent).also { scenario = it }
+    }
+
+    private fun awaitResult() {
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(hasText(RESULT)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /**
+     * Waits for the sheet to animate away and the activity to finish with its result. (Robolectric keeps a
+     * finished activity resumed, so this waits for finishing, not for destroyed.)
+     */
+    private fun awaitFinishing(scenario: ActivityScenario<RewriteActivity>) {
+        compose.waitUntil(TIMEOUT_MILLIS) {
+            var finishing = false
+            scenario.onActivity { finishing = it.isFinishing }
+            finishing
+        }
+    }
+
+    @Test
+    fun anEditableSelectionStreamsTheResultAndReplaceSendsItBack() {
+        val scenario = launch(readOnly = false)
+        awaitResult()
+
+        assertEquals(ORIGINAL, fakes.rewrite.requests.single().text)
+        assertEquals(MODEL, fakes.rewrite.requests.single().model)
+        compose.onNodeWithTag(RewriteSheetTags.PRIMARY_ACTION).assertTextEquals(context.getString(R.string.rewrite_replace))
+        compose.onNodeWithTag(RewriteSheetTags.PRIMARY_ACTION).performClick()
+        awaitFinishing(scenario)
+
+        val result = scenario.result
+        assertEquals(Activity.RESULT_OK, result.resultCode)
+        assertEquals(RESULT, result.resultData?.getStringExtra(Intent.EXTRA_PROCESS_TEXT))
+    }
+
+    @Test
+    fun aReadOnlySelectionHasNoReplace() {
+        launch(readOnly = true)
+        awaitResult()
+
+        compose.onNodeWithText(context.getString(R.string.rewrite_replace)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.rewrite_read_only_note)).assertExists()
+        compose.onNodeWithTag(RewriteSheetTags.PRIMARY_ACTION).assertTextEquals(context.getString(R.string.rewrite_copy))
+    }
+
+    @Test
+    fun dismissingTheSheetCancels() {
+        val scenario = launch(readOnly = false)
+        awaitResult()
+
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).performSemanticsAction(SemanticsActions.Dismiss)
+        awaitFinishing(scenario)
+
+        assertEquals(Activity.RESULT_CANCELED, scenario.result.resultCode)
+        assertNull(scenario.result.resultData?.getStringExtra(Intent.EXTRA_PROCESS_TEXT))
+    }
+
+    private companion object {
+        const val ORIGINAL = "can u send me the report"
+        const val RESULT = "Can you send the report?"
+        const val MODEL = "gemini-3.8-flash-lite"
+        const val TIMEOUT_MILLIS = 5_000L
+    }
+}
