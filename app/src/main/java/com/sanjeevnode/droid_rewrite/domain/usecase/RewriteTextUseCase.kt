@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Rewrites text with a personality and reports progress as a cold [Flow].
@@ -30,7 +31,7 @@ import java.util.UUID
  * [RewriteProgress.Completed] with the cleaned text. Fails with [RewriteError.MissingKey] when the provider has no
  * key, [RewriteError.NoModel] when no model can be chosen, [RewriteError.EmptyResponse] when the cleaned result is
  * blank, and with the repositories' own errors unchanged. Cancelling the collector cancels the request.
- * A finished rewrite is saved to history only when history is turned on.
+ * A finished rewrite is saved to history only when history is turned on; a failed save does not fail the rewrite.
  */
 class RewriteTextUseCase(
     private val settings: SettingsRepository,
@@ -68,8 +69,9 @@ class RewriteTextUseCase(
         val result = OutputCleaner.clean(raw.toString())
         if (result.isBlank()) throw RewriteError.EmptyResponse(provider)
         // Saved before Completed is emitted, so a collector that stops at Completed still gets the entry saved.
+        // History is best effort: a failed save (for example a full disk) never costs the user their result.
         if (current.historyEnabled) {
-            history.add(
+            saveHistory(
                 HistoryEntry(
                     id = idGenerator(),
                     original = text,
@@ -83,6 +85,16 @@ class RewriteTextUseCase(
             )
         }
         emit(RewriteProgress.Completed(result))
+    }
+
+    private suspend fun saveHistory(entry: HistoryEntry) {
+        try {
+            history.add(entry)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Keep the rewrite; losing one history entry is better than losing the result.
+        }
     }
 
     private suspend fun resolvePersonality(requestedId: String?, current: AppSettings): Personality =

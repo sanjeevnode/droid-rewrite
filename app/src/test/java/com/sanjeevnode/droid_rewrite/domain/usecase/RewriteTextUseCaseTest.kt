@@ -359,14 +359,14 @@ class RewriteTextUseCaseTest {
     }
 
     @Test
-    fun historyErrorPropagatesBeforeCompleted() = runTest {
-        val failure = IllegalStateException("disk full")
-        history.failure = failure
+    fun historySaveFailureStillCompletesTheRewrite() = runTest {
+        history.failure = IllegalStateException("disk full")
 
         val outcome = useCase("text").outcome()
 
-        assertSame(failure, outcome.error)
-        assertTrue(outcome.emissions.none { it is RewriteProgress.Completed })
+        assertEquals(null, outcome.error)
+        assertTrue(outcome.emissions.last() is RewriteProgress.Completed)
+        assertTrue(history.entries.value.isEmpty())
     }
 
     @Test
