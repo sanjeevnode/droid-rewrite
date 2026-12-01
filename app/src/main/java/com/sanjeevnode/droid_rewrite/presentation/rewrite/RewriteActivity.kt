@@ -1,14 +1,108 @@
 package com.sanjeevnode.droid_rewrite.presentation.rewrite
 
 import android.app.Activity
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sanjeevnode.droid_rewrite.RewriteApplication
+import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
+import com.sanjeevnode.droid_rewrite.presentation.common.readClipboardText
+import com.sanjeevnode.droid_rewrite.presentation.main.MainActivity
+import com.sanjeevnode.droid_rewrite.presentation.navigation.MainIntentExtras
+import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 
-/** Entry point for PROCESS_TEXT, SEND and the clipboard shortcut. Implemented in the rewrite-flow step. */
+/**
+ * The product's entry point: "Rewrite" in Android's text-selection menu (PROCESS_TEXT), the share sheet (SEND)
+ * and the "Rewrite clipboard" shortcut and tile. A translucent window that shows only [RewriteSheet] over the
+ * source app; the sheet animates in and out, the window itself does not.
+ *
+ * Replace returns the result with `RESULT_OK` and `EXTRA_PROCESS_TEXT`; every other way out returns `RESULT_CANCELED`.
+ * The clipboard is read once the window has focus, because Android 10+ only lets the focused app read it.
+ */
 class RewriteActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setResult(Activity.RESULT_CANCELED)
-        finish()
+
+    private val container by lazy { (application as RewriteApplication).container }
+
+    private val viewModel: RewriteViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                RewriteViewModel(container.rewriteText, container.settingsRepository, container.personalityRepository)
+            }
+        }
     }
+
+    private lateinit var request: RewriteRequest
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        skipWindowAnimations()
+        setResult(Activity.RESULT_CANCELED)
+        request = intent.toRewriteRequest()
+        if (!request.needsClipboard) viewModel.start(request)
+
+        setContent {
+            // The sheet waits for the settings so it opens in the user's theme instead of flashing the default one.
+            val settings: AppSettings? by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
+            settings?.let { current ->
+                RewriteTheme(themeMode = current.themeMode, matchWallpaperColors = current.matchWallpaperColors) {
+                    RewriteSheet(viewModel = viewModel, onFinish = ::finishWith, onOpenSettings = ::openSettings)
+                }
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && request.needsClipboard && !viewModel.isStarted) {
+            viewModel.start(request.withText(readClipboardText()))
+        }
+    }
+
+    /** Closes the sheet's window. A non-null [result] replaces the selection in the source app. */
+    private fun finishWith(result: String?) {
+        if (isFinishing) return
+        if (result != null) {
+            setResult(Activity.RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, result))
+        } else {
+            setResult(Activity.RESULT_CANCELED)
+        }
+        finish()
+        skipCloseAnimationBeforeU()
+    }
+
+    /** Opens the app on its Settings tab, in the app's own task, and closes the sheet. */
+    private fun openSettings() {
+        val intent = Intent(this, MainActivity::class.java)
+            .putExtra(MainIntentExtras.OPEN, MainIntentExtras.OPEN_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        startActivity(intent)
+        finishWith(null)
+    }
+
+    /** The sheet animates itself; the translucent window appears and leaves without a window animation. */
+    private fun skipWindowAnimations() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        } else {
+            overridePendingTransitionCompat()
+        }
+    }
+
+    private fun skipCloseAnimationBeforeU() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) overridePendingTransitionCompat()
+    }
+
+    // The only way to skip the transition before Android 14; replaced there by overrideActivityTransition.
+    @Suppress("DEPRECATION")
+    private fun overridePendingTransitionCompat() = overridePendingTransition(0, 0)
 }
