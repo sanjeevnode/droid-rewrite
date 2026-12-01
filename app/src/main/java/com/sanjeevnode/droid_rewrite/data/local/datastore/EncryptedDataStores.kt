@@ -55,7 +55,7 @@ class EncryptedDataStores(
         /**
          * Stores in `filesDir/datastore/`. [onReset] is called (on the store's scope) when a store had to be
          * reset to its default because its file could not be decrypted with the key or parsed. [availability]
-         * tracks the stores the Keystore cannot open; it must use the same [scope].
+         * tracks the stores the Keystore cannot open; by default it retries them on [scope].
          */
         fun create(
             context: Context,

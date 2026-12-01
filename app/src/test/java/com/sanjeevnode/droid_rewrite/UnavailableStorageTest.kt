@@ -186,7 +186,7 @@ class UnavailableStorageTest {
     }
 
     private companion object {
-        const val MODEL = "gemini-3.5-flash"
+        const val MODEL = "gemini-model-x"
         const val STARTER_ID = "starter-shorter"
         const val SAMPLE = "hey can u send the report"
         const val ONE_MINUTE_MILLIS = 60_000L

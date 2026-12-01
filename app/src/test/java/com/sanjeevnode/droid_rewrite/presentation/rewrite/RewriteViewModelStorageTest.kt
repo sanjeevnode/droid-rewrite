@@ -181,7 +181,7 @@ class RewriteViewModelStorageTest {
     }
 
     private companion object {
-        const val MODEL = "gemini-3.5-flash"
+        const val MODEL = "gemini-model-x"
         const val ORIGINAL = "can u send me the report"
     }
 }
