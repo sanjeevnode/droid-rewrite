@@ -4,18 +4,20 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
 import android.os.PersistableBundle
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** A clip marked private (a copied password) is recognised from its description alone. */
+/** What "Rewrite clipboard" takes from the clipboard: only text, and nothing from a clip marked private. */
 @RunWith(RobolectricTestRunner::class)
-class ClipboardPrivacyTest {
+class RewriteClipboardTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val clipboard = context.getSystemService(ClipboardManager::class.java)
 
@@ -26,6 +28,9 @@ class ClipboardPrivacyTest {
         }
         clipboard.setPrimaryClip(clip)
     }
+
+    private fun copyLink(mimeType: String, uri: String) =
+        clipboard.setPrimaryClip(ClipData("label", arrayOf(mimeType), ClipData.Item(Uri.parse(uri))))
 
     @Test
     fun theKeyIsThePlatformsOwn() {
@@ -40,7 +45,7 @@ class ClipboardPrivacyTest {
     }
 
     @Test
-    fun ordinaryClipsAndAnEmptyClipboardAreNot() {
+    fun ordinaryClipsAndAnEmptyClipboardAreNotPrivate() {
         assertFalse(context.clipboardIsPrivate())
 
         copy("hey can u send me the report")
@@ -48,5 +53,35 @@ class ClipboardPrivacyTest {
 
         copy("hey can u send me the report", sensitive = false)
         assertFalse(context.clipboardIsPrivate())
+    }
+
+    @Test
+    fun copiedTextIsRewritten() {
+        copy("hey can u send me the report")
+        assertEquals("hey can u send me the report", context.clipboardTextToRewrite())
+
+        clipboard.setPrimaryClip(ClipData.newHtmlText("label", "hey there", "<b>hey</b> there"))
+        assertEquals("hey there", context.clipboardTextToRewrite())
+    }
+
+    @Test
+    fun copiedImagesAndFilesAreNotSentAsTheirLinks() {
+        // coerceToText would return these addresses as the clip's text.
+        copyLink("image/png", "https://photos.example.com/42.png")
+        assertNull(context.clipboardTextToRewrite())
+
+        copyLink(ClipDescription.MIMETYPE_TEXT_URILIST, "https://files.example.com/medical-report.pdf")
+        assertNull(context.clipboardTextToRewrite())
+
+        copyLink("image/png", "content://media/external/images/media/42")
+        assertNull(context.clipboardTextToRewrite())
+    }
+
+    @Test
+    fun anEmptyOrBlankClipboardHasNothingToRewrite() {
+        assertNull(context.clipboardTextToRewrite())
+
+        copy("  \n ")
+        assertNull(context.clipboardTextToRewrite())
     }
 }

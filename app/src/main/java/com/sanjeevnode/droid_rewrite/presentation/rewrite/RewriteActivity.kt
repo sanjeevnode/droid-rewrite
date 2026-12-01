@@ -14,7 +14,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sanjeevnode.droid_rewrite.RewriteApplication
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
-import com.sanjeevnode.droid_rewrite.presentation.common.readClipboardText
 import com.sanjeevnode.droid_rewrite.presentation.main.MainActivity
 import com.sanjeevnode.droid_rewrite.presentation.navigation.MainIntentExtras
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
@@ -26,7 +25,7 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
  *
  * Replace returns the result with `RESULT_OK` and `EXTRA_PROCESS_TEXT`; every other way out returns `RESULT_CANCELED`.
  * The clipboard is read once the window has focus, because Android 10+ only lets the focused app read it; a clip
- * marked private (a password) is not read at all.
+ * marked private (a password) is not read at all, and a copied image or file has no text to rewrite.
  */
 class RewriteActivity : ComponentActivity() {
 
@@ -70,7 +69,7 @@ class RewriteActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && request.needsClipboard && !viewModel.isStarted && viewModel.closing == null) {
             // A copied password must not reach the provider: a private clip is not even read.
-            viewModel.start(if (clipboardIsPrivate()) request.withPrivateClip() else request.withText(readClipboardText()))
+            viewModel.start(if (clipboardIsPrivate()) request.withPrivateClip() else request.withText(clipboardTextToRewrite()))
         }
     }
 
