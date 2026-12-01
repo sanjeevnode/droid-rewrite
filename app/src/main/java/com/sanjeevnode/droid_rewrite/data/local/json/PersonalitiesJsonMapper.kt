@@ -11,8 +11,9 @@ import org.json.JSONObject
 /**
  * Stores the ordered personality list as `{"items": [...]}`.
  *
- * Items without an id are dropped; unknown icons read as [PersonalityIcons.DEFAULT] and unknown
- * providers as "no override". A document without an `items` array reads as [DefaultPersonalities.initial].
+ * Items without an id are dropped; unknown icons read as [PersonalityIcons.DEFAULT]. An unknown provider
+ * override reads as "no override" for both the provider and its model. A document without an `items` array
+ * reads as [DefaultPersonalities.initial].
  */
 object PersonalitiesJsonMapper : JsonMapper<List<Personality>> {
     private const val ITEMS = "items"
@@ -45,13 +46,16 @@ object PersonalitiesJsonMapper : JsonMapper<List<Personality>> {
 
     private fun itemFromJson(json: JSONObject): Personality? {
         val id = json.stringOrNull(ID)?.takeIf { it.isNotBlank() } ?: return null
+        val providerOverride = enumOrNull<Provider>(json.stringOrNull(PROVIDER_OVERRIDE))
+        // A model picked for a provider this version does not know must not be sent to the global provider.
+        val unknownProvider = providerOverride == null && !json.isNull(PROVIDER_OVERRIDE)
         return Personality(
             id = id,
             name = json.string(NAME, ""),
             icon = iconOrDefault(json.stringOrNull(ICON)),
             prompt = json.string(PROMPT, ""),
-            providerOverride = enumOrNull<Provider>(json.stringOrNull(PROVIDER_OVERRIDE)),
-            modelOverride = json.stringOrNull(MODEL_OVERRIDE)?.takeIf { it.isNotBlank() },
+            providerOverride = providerOverride,
+            modelOverride = json.stringOrNull(MODEL_OVERRIDE)?.takeIf { it.isNotBlank() && !unknownProvider },
             builtIn = json.boolean(BUILT_IN, false),
         )
     }

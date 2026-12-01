@@ -61,4 +61,19 @@ class PersonalitiesJsonMapperTest {
         assertNull(item.providerOverride)
         assertNull(item.modelOverride)
     }
+
+    @Test
+    fun modelOverrideForAnUnknownProviderIsDroppedWithIt() {
+        val item = read("""{"items": [{"id": "a", "providerOverride": "MISTRAL", "modelOverride": "mistral-model-a"}]}""").single()
+        assertNull(item.providerOverride)
+        assertNull(item.modelOverride)
+    }
+
+    @Test
+    fun modelOverrideWithoutAProviderOverrideIsKept() {
+        val withoutProvider = withOverrides.copy(providerOverride = null)
+        assertEquals(listOf(withoutProvider), read(PersonalitiesJsonMapper.toJson(listOf(withoutProvider)).toString()))
+        val explicitNull = read("""{"items": [{"id": "a", "providerOverride": null, "modelOverride": "gemini-model-a"}]}""").single()
+        assertEquals("gemini-model-a", explicitNull.modelOverride)
+    }
 }
