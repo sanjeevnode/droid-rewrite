@@ -1,9 +1,11 @@
 package com.sanjeevnode.droid_rewrite.presentation.home
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,9 +31,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sanjeevnode.droid_rewrite.R
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButton
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonVariant
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteCard
+import com.sanjeevnode.droid_rewrite.presentation.main.SuggestedModelRow
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
@@ -79,30 +83,78 @@ private fun SealMark() {
 /** The call to action when no provider has a key yet. */
 @Composable
 internal fun NoKeyCallout(onAddKey: () -> Unit, modifier: Modifier = Modifier) {
+    HomeCallout(
+        icon = R.drawable.ic_key,
+        title = stringResource(R.string.home_no_key_title),
+        body = stringResource(R.string.home_no_key_body),
+        modifier = modifier,
+    ) {
+        RewriteButton(text = stringResource(R.string.home_no_key_action), onClick = onAddKey, leadingIcon = R.drawable.ic_key)
+    }
+}
+
+/**
+ * The call to action when the next rewrite's provider has a key but no model is chosen: the app's [suggested]
+ * model in one tap ([onUseSuggested]), or the provider sheet to pick another ([onChoose]). Without a cached
+ * model list there is no suggestion yet; the sheet loads the list.
+ */
+@Composable
+internal fun ChooseModelCallout(
+    provider: Provider,
+    suggested: String?,
+    onUseSuggested: (String) -> Unit,
+    onChoose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    HomeCallout(
+        icon = R.drawable.ic_tune,
+        title = stringResource(R.string.home_no_model_title, provider.displayName),
+        body = stringResource(R.string.home_no_model_body),
+        modifier = modifier,
+    ) {
+        if (suggested != null) {
+            SuggestedModelRow(suggested = suggested, onUse = { onUseSuggested(suggested) })
+        }
+        RewriteButton(
+            text = stringResource(R.string.home_no_model_action),
+            onClick = onChoose,
+            variant = if (suggested != null) RewriteButtonVariant.Text else RewriteButtonVariant.Filled,
+        )
+    }
+}
+
+/** A card that leads Home when something blocks rewriting: an icon, what is missing, and what to do. */
+@Composable
+private fun HomeCallout(
+    @DrawableRes icon: Int,
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    actions: @Composable ColumnScope.() -> Unit,
+) {
     RewriteCard(modifier = modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space16)) {
             Icon(
-                painter = painterResource(R.drawable.ic_key),
+                painter = painterResource(icon),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(RewriteDimens.icon),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RewriteDimens.space4)) {
                 Text(
-                    text = stringResource(R.string.home_no_key_title),
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = stringResource(R.string.home_no_key_body),
+                    text = body,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                RewriteButton(
-                    text = stringResource(R.string.home_no_key_action),
-                    onClick = onAddKey,
-                    leadingIcon = R.drawable.ic_key,
+                Column(
                     modifier = Modifier.padding(top = RewriteDimens.space8),
+                    verticalArrangement = Arrangement.spacedBy(RewriteDimens.space8),
+                    content = actions,
                 )
             }
         }

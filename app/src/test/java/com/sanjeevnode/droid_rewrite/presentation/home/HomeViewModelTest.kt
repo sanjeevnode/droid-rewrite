@@ -44,7 +44,7 @@ class HomeViewModelTest {
             apiKeys = keys,
             models = models,
             observeActiveSetup = ObserveActiveSetupUseCase(settings, personalities, keys, models),
-            refreshModelsUseCase = RefreshModelsUseCase(settings, keys, models),
+            refreshModelsUseCase = RefreshModelsUseCase(keys, models),
         )
     }
 
@@ -69,9 +69,11 @@ class HomeViewModelTest {
     fun showsTheActiveSetupOnceLoaded() = runTest {
         keys.setKey(Provider.GEMINI, "key")
         models.setCached(Provider.GEMINI, listOf("gemini-3.8-flash"))
+        settings.update { it.copy(selectedModels = mapOf(Provider.GEMINI to "gemini-3.8-flash")) }
         subscribe()
 
         assertFalse(state.loading)
+        assertFalse(state.needsModel)
         val setup = requireNotNull(state.setup)
         assertEquals(Provider.GEMINI, setup.provider)
         assertEquals("gemini-3.8-flash", setup.model)
@@ -104,15 +106,35 @@ class HomeViewModelTest {
         subscribe()
         viewModel.selectModel(Provider.GEMINI, "gemini-3.5-pro")
         assertEquals(mapOf(Provider.OPENAI to "gpt-6.2-astra", Provider.GEMINI to "gemini-3.5-pro"), settings.current.selectedModels)
-        assertEquals("gemini-3.5-pro", state.globalModelFor(Provider.GEMINI))
+        assertEquals("gemini-3.5-pro", state.chosenModelFor(Provider.GEMINI))
     }
 
     @Test
-    fun globalModelFallsBackToTheDefaultFromTheCache() = runTest {
-        models.setCached(Provider.ANTHROPIC, listOf("claude-opus-5-5"))
+    fun nothingIsChosenForTheUserButASuggestionIsOffered() = runTest {
+        keys.setKey(Provider.ANTHROPIC, "key")
+        models.setCached(Provider.ANTHROPIC, listOf("claude-opus-5-5", "claude-haiku-5-5"))
+        settings.update { it.copy(activeProvider = Provider.ANTHROPIC) }
         subscribe()
-        assertEquals("claude-opus-5-5", state.globalModelFor(Provider.ANTHROPIC))
-        assertNull(state.globalModelFor(Provider.OPENAI))
+
+        assertNull(state.chosenModelFor(Provider.ANTHROPIC))
+        assertNull(requireNotNull(state.setup).model)
+        assertTrue(state.needsModel)
+        assertEquals("claude-haiku-5-5", state.suggestedModelFor(Provider.ANTHROPIC))
+        assertEquals("claude-haiku-5-5", requireNotNull(state.setup).suggestedModel)
+        assertNull(state.suggestedModelFor(Provider.OPENAI))
+        assertTrue(settings.current.selectedModels.isEmpty())
+
+        viewModel.selectModel(Provider.ANTHROPIC, "claude-haiku-5-5")
+
+        assertEquals("claude-haiku-5-5", requireNotNull(state.setup).model)
+        assertFalse(state.needsModel)
+    }
+
+    @Test
+    fun withoutAKeyNoModelIsAskedFor() = runTest {
+        models.setCached(Provider.GEMINI, listOf("gemini-3.8-flash"))
+        subscribe()
+        assertFalse(state.needsModel)
     }
 
     @Test
@@ -126,7 +148,9 @@ class HomeViewModelTest {
         assertEquals(listOf("gemini-3.8-flash"), state.modelsFor(Provider.GEMINI))
         assertNull(state.refreshingProvider)
         assertNull(state.modelLoadError)
-        assertEquals("gemini-3.8-flash", settings.current.selectedModels[Provider.GEMINI])
+        // Loading the list never picks a model for the user.
+        assertNull(settings.current.selectedModels[Provider.GEMINI])
+        assertEquals("gemini-3.8-flash", state.suggestedModelFor(Provider.GEMINI))
     }
 
     @Test

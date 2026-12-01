@@ -58,6 +58,19 @@ internal object HomePreviewData {
         expandedHistoryId = "1",
     )
 
+    /** A key but no model chosen yet: Home offers the suggestion. */
+    val needsModel = state.copy(
+        setup = ActiveSetup(
+            provider = Provider.GEMINI,
+            model = null,
+            modelDisplayName = null,
+            personality = DefaultPersonalities.plainEnglish,
+            hasKey = true,
+            suggestedModel = PREVIEW_MODEL,
+        ),
+        selectedModels = emptyMap(),
+    )
+
     val empty = HomeUiState(
         loading = false,
         setup = ActiveSetup(Provider.GEMINI, null, null, DefaultPersonalities.plainEnglish, hasKey = false),

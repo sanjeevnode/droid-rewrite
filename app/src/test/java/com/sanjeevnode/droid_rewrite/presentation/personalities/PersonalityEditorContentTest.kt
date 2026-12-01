@@ -45,8 +45,8 @@ class PersonalityEditorContentTest {
             personalityId = id,
             personalities = personalities,
             models = models,
-            refreshModelsUseCase = RefreshModelsUseCase(settings, keys, models),
-            rewriteText = RewriteTextUseCase(settings, personalities, keys, models, FakeRewriteRepository(), FakeHistoryRepository()),
+            refreshModelsUseCase = RefreshModelsUseCase(keys, models),
+            rewriteText = RewriteTextUseCase(settings, personalities, keys, FakeRewriteRepository(), FakeHistoryRepository()),
             newId = { "new-id" },
         )
         compose.setContent {

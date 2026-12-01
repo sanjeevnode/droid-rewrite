@@ -38,8 +38,8 @@ class PersonalityEditorViewModelTest {
         personalityId = id,
         personalities = personalities,
         models = models,
-        refreshModelsUseCase = RefreshModelsUseCase(settings, keys, models),
-        rewriteText = RewriteTextUseCase(settings, personalities, keys, models, rewrite, history),
+        refreshModelsUseCase = RefreshModelsUseCase(keys, models),
+        rewriteText = RewriteTextUseCase(settings, personalities, keys, rewrite, history),
         newId = { "new-id" },
     )
 
@@ -114,15 +114,24 @@ class PersonalityEditorViewModelTest {
     }
 
     @Test
-    fun choosingAProviderPicksItsDefaultModelAndUseGlobalClearsBoth() = runTest {
-        models.setCached(Provider.OPENAI, listOf("gpt-6.2-astra"))
+    fun choosingAProviderSuggestsAModelWithoutPickingItAndUseGlobalClearsBoth() = runTest {
+        models.setCached(Provider.OPENAI, listOf("gpt-6.2-astra", "gpt-6.2-luna"))
         val vm = editor("starter-friendly")
 
         vm.setProvider(Provider.OPENAI)
         assertEquals(Provider.OPENAI, vm.uiState.value.draft.providerOverride)
-        assertEquals("gpt-6.2-astra", vm.uiState.value.draft.modelOverride)
-        assertEquals(listOf("gpt-6.2-astra"), vm.uiState.value.models)
+        assertNull(vm.uiState.value.draft.modelOverride)
+        assertEquals("gpt-6.2-luna", vm.uiState.value.suggestedModel)
+        assertEquals(listOf("gpt-6.2-astra", "gpt-6.2-luna"), vm.uiState.value.models)
+        assertFalse(vm.uiState.value.canSave)
+        assertTrue(models.refreshes.isEmpty())
+
+        vm.setModel("gpt-6.2-luna")
         assertTrue(vm.uiState.value.canSave)
+
+        vm.setProvider(Provider.ANTHROPIC)
+        assertNull(vm.uiState.value.draft.modelOverride)
+        assertNull(vm.uiState.value.suggestedModel)
 
         vm.setProvider(null)
         assertNull(vm.uiState.value.draft.providerOverride)
@@ -162,8 +171,22 @@ class PersonalityEditorViewModelTest {
         vm.refreshModels()
 
         assertEquals(listOf("claude-opus-5-5"), vm.uiState.value.models)
-        assertEquals("claude-opus-5-5", vm.uiState.value.draft.modelOverride)
+        assertNull(vm.uiState.value.draft.modelOverride)
+        assertEquals("claude-opus-5-5", vm.uiState.value.suggestedModel)
         assertFalse(vm.uiState.value.modelsLoading)
+    }
+
+    @Test
+    fun aProviderWithoutACachedListLoadsItsModels() = runTest {
+        keys.setKey(Provider.GEMINI, "key")
+        models.remote = mapOf(Provider.GEMINI to listOf("gemini-3.8-flash"))
+        val vm = editor("starter-friendly")
+
+        vm.setProvider(Provider.GEMINI)
+
+        assertEquals(listOf(Provider.GEMINI to "key"), models.refreshes)
+        assertEquals(listOf("gemini-3.8-flash"), vm.uiState.value.models)
+        assertNull(vm.uiState.value.draft.modelOverride)
     }
 
     @Test

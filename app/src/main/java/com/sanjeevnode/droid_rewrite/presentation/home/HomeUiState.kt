@@ -5,7 +5,7 @@ import com.sanjeevnode.droid_rewrite.domain.model.HistoryEntry
 import com.sanjeevnode.droid_rewrite.domain.model.Personality
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
-import com.sanjeevnode.droid_rewrite.domain.text.DefaultModelSelector
+import com.sanjeevnode.droid_rewrite.domain.text.ModelSuggester
 import com.sanjeevnode.droid_rewrite.domain.usecase.ActiveSetup
 
 /** Everything the Home screen shows. */
@@ -40,9 +40,17 @@ data class HomeUiState(
 
     fun modelsFor(provider: Provider): List<String> = modelsByProvider[provider].orEmpty()
 
-    /** The model the provider uses globally: the user's choice, else the default from its cached list. */
-    fun globalModelFor(provider: Provider): String? =
-        selectedModels[provider]?.takeIf { it.isNotBlank() } ?: DefaultModelSelector.choose(provider, modelsFor(provider))
+    /** The model the user chose for [provider], or null until they pick one. The app never chooses for them. */
+    fun chosenModelFor(provider: Provider): String? = selectedModels[provider]?.takeIf { it.isNotBlank() }
+
+    /** The model the app suggests for [provider] from its cached list (only a suggestion), or null without a list. */
+    fun suggestedModelFor(provider: Provider): String? = ModelSuggester.suggest(provider, modelsFor(provider))
+
+    /**
+     * True when the next rewrite would fail for want of a model: its provider has a key but no model is chosen.
+     * Home then asks the user to choose one, offering the suggestion.
+     */
+    val needsModel: Boolean get() = setup?.let { it.hasKey && it.model == null } == true
 
     /** The error to show under [provider]'s model list, if its last reload failed. */
     fun modelErrorFor(provider: Provider): ModelLoadError? = modelLoadError?.takeIf { it.provider == provider }

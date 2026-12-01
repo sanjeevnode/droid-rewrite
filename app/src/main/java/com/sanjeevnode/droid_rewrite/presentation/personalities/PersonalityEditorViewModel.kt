@@ -9,7 +9,7 @@ import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
-import com.sanjeevnode.droid_rewrite.domain.text.DefaultModelSelector
+import com.sanjeevnode.droid_rewrite.domain.text.ModelSuggester
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteProgress
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteTextUseCase
@@ -60,6 +60,9 @@ data class PersonalityEditorUiState(
 
     /** The cached models of the override provider (empty without one). */
     val models: List<String> get() = draft.providerOverride?.let { modelsByProvider[it] }.orEmpty()
+
+    /** The model the app suggests for the override provider; only a suggestion, the user picks the model. */
+    val suggestedModel: String? get() = draft.providerOverride?.let { ModelSuggester.suggest(it, models) }
 }
 
 /** A failed model-list reload. [error] is null for an unexpected failure. */
@@ -141,9 +144,11 @@ class PersonalityEditorViewModel(
     override fun setProvider(provider: Provider?) {
         val current = state.value
         if (provider == current.draft.providerOverride) return
-        val model = provider?.let { DefaultModelSelector.choose(it, current.modelsByProvider[it].orEmpty()) }
+        // The model belongs to the provider, so it is cleared with it. The user picks the new one (the app only
+        // suggests); without a cached list for the new provider, it is loaded so there is something to pick.
         state.update { it.copy(modelLoadError = null) }
-        editDraft { it.copy(providerOverride = provider, modelOverride = model) }
+        editDraft { it.copy(providerOverride = provider, modelOverride = null) }
+        if (provider != null && current.modelsByProvider[provider].isNullOrEmpty()) refreshModels()
     }
 
     override fun setModel(model: String) {
@@ -157,14 +162,7 @@ class PersonalityEditorViewModel(
         state.update { it.copy(modelsLoading = true, modelLoadError = null) }
         viewModelScope.launch {
             val failure = try {
-                val list = refreshModelsUseCase(provider)
-                editDraft { draft ->
-                    if (draft.providerOverride == provider && draft.modelOverride == null) {
-                        draft.copy(modelOverride = DefaultModelSelector.choose(provider, list))
-                    } else {
-                        draft
-                    }
-                }
+                refreshModelsUseCase(provider)
                 null
             } catch (cancelled: CancellationException) {
                 throw cancelled

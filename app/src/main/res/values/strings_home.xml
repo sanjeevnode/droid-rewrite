@@ -8,10 +8,15 @@
     <string name="home_no_key_body">Rewrite needs a Gemini, OpenAI or Anthropic key. It stays on this device.</string>
     <string name="home_no_key_action">Add key</string>
 
+    <!-- A key but no model chosen yet -->
+    <string name="home_no_model_title">Choose a %1$s model</string>
+    <string name="home_no_model_body">Rewrite needs a model before it can start.</string>
+    <string name="home_no_model_action">Choose model</string>
+
     <!-- Provider and model sheet -->
     <string name="home_provider_sheet_title">Provider and model</string>
     <string name="home_provider_no_key">No key</string>
-    <string name="home_provider_ready">Key saved</string>
+    <string name="home_provider_no_model">No model chosen</string>
     <string name="home_provider_add_key">Add key in Settings</string>
     <string name="home_provider_model_label">%1$s model</string>
     <string name="home_provider_override_note">“%1$s” always uses %2$s. Change that in the personality editor.</string>

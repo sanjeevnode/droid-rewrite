@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sanjeevnode.droid_rewrite.R
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.ThemeMode
 import com.sanjeevnode.droid_rewrite.presentation.common.PlaygroundTextField
 import com.sanjeevnode.droid_rewrite.presentation.common.copyText
@@ -125,6 +126,7 @@ fun HomeContent(
                 onProviderClick = { providerSheetOpen = true },
                 onPersonalityClick = { personalitySheetOpen = true },
                 onOpenSettings = onOpenSettings,
+                onUseModel = actions::selectModel,
             )
             HomeSectionTitle(stringResource(R.string.home_try_it))
             PlaygroundTextField(
@@ -174,14 +176,28 @@ fun HomeContent(
 }
 
 @Composable
-private fun SetupSection(state: HomeUiState, onProviderClick: () -> Unit, onPersonalityClick: () -> Unit, onOpenSettings: () -> Unit) {
+private fun SetupSection(
+    state: HomeUiState,
+    onProviderClick: () -> Unit,
+    onPersonalityClick: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onUseModel: (Provider, String) -> Unit,
+) {
     val setup = state.setup
     if (state.loading || setup == null) {
         SkeletonRow(contentDescription = stringResource(R.string.home_loading))
         SkeletonRow()
         return
     }
-    if (!state.hasAnyKey) NoKeyCallout(onAddKey = onOpenSettings)
+    when {
+        !state.hasAnyKey -> NoKeyCallout(onAddKey = onOpenSettings)
+        state.needsModel -> ChooseModelCallout(
+            provider = setup.provider,
+            suggested = setup.suggestedModel,
+            onUseSuggested = { model -> onUseModel(setup.provider, model) },
+            onChoose = onProviderClick,
+        )
+    }
     SetupCard(
         provider = setup.provider,
         modelId = setup.model,
@@ -274,6 +290,10 @@ private fun HomeDarkPreview() = HomePreview(ThemeMode.DARK, HomePreviewData.stat
 @Preview(name = "Home, no key and no history", showBackground = true, widthDp = 360, heightDp = 900)
 @Composable
 private fun HomeEmptyPreview() = HomePreview(ThemeMode.LIGHT, HomePreviewData.empty)
+
+@Preview(name = "Home, choose a model, dark", showBackground = true, widthDp = 360, heightDp = 900)
+@Composable
+private fun HomeNeedsModelPreview() = HomePreview(ThemeMode.DARK, HomePreviewData.needsModel)
 
 @Composable
 private fun HomePreview(themeMode: ThemeMode, state: HomeUiState) {
