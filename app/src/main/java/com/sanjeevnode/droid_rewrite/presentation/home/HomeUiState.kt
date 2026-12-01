@@ -1,0 +1,58 @@
+package com.sanjeevnode.droid_rewrite.presentation.home
+
+import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
+import com.sanjeevnode.droid_rewrite.domain.model.HistoryEntry
+import com.sanjeevnode.droid_rewrite.domain.model.Personality
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.text.DefaultModelSelector
+import com.sanjeevnode.droid_rewrite.domain.usecase.ActiveSetup
+
+/** Everything the Home screen shows. */
+data class HomeUiState(
+    /** True until settings, personalities, keys and history have all loaded once. */
+    val loading: Boolean = true,
+    /** The provider, model and personality the next rewrite will use (overrides applied). */
+    val setup: ActiveSetup? = null,
+    /** The global provider, which the provider sheet edits. */
+    val activeProvider: Provider = Provider.GEMINI,
+    val configuredProviders: Set<Provider> = emptySet(),
+    val modelsByProvider: Map<Provider, List<String>> = emptyMap(),
+    val selectedModels: Map<Provider, String> = emptyMap(),
+    /** The provider whose model list is being reloaded, if any. */
+    val refreshingProvider: Provider? = null,
+    /** Why the last model-list reload failed, if it did. */
+    val modelLoadError: ModelLoadError? = null,
+    val personalities: List<Personality> = emptyList(),
+    val activePersonalityId: String = DefaultPersonalities.PLAIN_ENGLISH_ID,
+    val historyEnabled: Boolean = true,
+    /** Newest first. */
+    val history: List<HistoryEntry> = emptyList(),
+    /** The one history entry shown in full, if any. */
+    val expandedHistoryId: String? = null,
+    /** The "Try it" text, kept here so it survives leaving the tab. */
+    val playgroundText: String = "",
+) {
+    /** False when no provider has a key: Home then leads with "Add an API key to start". */
+    val hasAnyKey: Boolean get() = configuredProviders.isNotEmpty()
+
+    fun hasKey(provider: Provider): Boolean = provider in configuredProviders
+
+    fun modelsFor(provider: Provider): List<String> = modelsByProvider[provider].orEmpty()
+
+    /** The model the provider uses globally: the user's choice, else the default from its cached list. */
+    fun globalModelFor(provider: Provider): String? =
+        selectedModels[provider]?.takeIf { it.isNotBlank() } ?: DefaultModelSelector.choose(provider, modelsFor(provider))
+
+    /** The error to show under [provider]'s model list, if its last reload failed. */
+    fun modelErrorFor(provider: Provider): ModelLoadError? = modelLoadError?.takeIf { it.provider == provider }
+}
+
+/** A failed model-list reload for [provider]. [error] is null for an unexpected failure. */
+data class ModelLoadError(val provider: Provider, val error: RewriteError?)
+
+/** One-off actions the screen carries out. */
+sealed interface HomeEffect {
+    /** Copy [text] to the clipboard; [isResult] tells the rewritten text from the original. */
+    data class Copy(val text: String, val isResult: Boolean) : HomeEffect
+}

@@ -1,0 +1,66 @@
+package com.sanjeevnode.droid_rewrite.presentation.home
+
+import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
+import com.sanjeevnode.droid_rewrite.domain.model.HistoryEntry
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.usecase.ActiveSetup
+
+/** Sample Home states for previews. */
+internal object HomePreviewData {
+    private const val NOW = 1_780_000_000_000L
+    private const val MINUTE = 60_000L
+    private const val PREVIEW_MODEL = "gemini-3.8-flash"
+
+    val actions: HomeActions = object : HomeActions {
+        override fun selectProvider(provider: Provider) = Unit
+        override fun selectModel(provider: Provider, model: String) = Unit
+        override fun refreshModels(provider: Provider) = Unit
+        override fun selectPersonality(id: String) = Unit
+        override fun toggleHistoryEntry(id: String) = Unit
+        override fun copyOriginal(id: String) = Unit
+        override fun copyResult(id: String) = Unit
+        override fun clearHistory() = Unit
+        override fun updatePlayground(text: String) = Unit
+    }
+
+    private val history = listOf(
+        HistoryEntry(
+            id = "1",
+            original = "hey can u send me the report by tmrw, need it for the meeting thx",
+            result = "Hi, can you send me the report by tomorrow? I need it for the meeting. Thanks.",
+            personalityName = "Professional",
+            personalityIcon = "work",
+            provider = Provider.GEMINI,
+            model = PREVIEW_MODEL,
+            timestampMillis = NOW - 5 * MINUTE,
+        ),
+        HistoryEntry(
+            id = "2",
+            original = "The meeting has been moved to a later time due to the fact that several people are unable to attend.",
+            result = "The meeting is later now. Several people cannot attend.",
+            personalityName = DefaultPersonalities.plainEnglish.name,
+            personalityIcon = DefaultPersonalities.plainEnglish.icon,
+            provider = Provider.ANTHROPIC,
+            model = "claude-opus-5-5",
+            timestampMillis = NOW - 90 * MINUTE,
+        ),
+    )
+
+    val state = HomeUiState(
+        loading = false,
+        setup = ActiveSetup(Provider.GEMINI, PREVIEW_MODEL, "Gemini 3.8 Flash", DefaultPersonalities.plainEnglish, hasKey = true),
+        activeProvider = Provider.GEMINI,
+        configuredProviders = setOf(Provider.GEMINI, Provider.ANTHROPIC),
+        modelsByProvider = mapOf(Provider.GEMINI to listOf(PREVIEW_MODEL, "gemini-3.5-pro")),
+        selectedModels = mapOf(Provider.GEMINI to PREVIEW_MODEL),
+        personalities = DefaultPersonalities.initial,
+        history = history,
+        expandedHistoryId = "1",
+    )
+
+    val empty = HomeUiState(
+        loading = false,
+        setup = ActiveSetup(Provider.GEMINI, null, null, DefaultPersonalities.plainEnglish, hasKey = false),
+        personalities = DefaultPersonalities.initial,
+    )
+}
