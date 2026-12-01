@@ -28,7 +28,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * Emits [RewriteProgress.Started], then [RewriteProgress.Streaming] as text arrives, then
  * [RewriteProgress.Completed] with the cleaned text. Fails with [RewriteError.MissingKey] when the provider has no
  * key, [RewriteError.NoModel] when the user has not chosen a model, [RewriteError.EmptyResponse] when the cleaned result is
- * blank, and with the repositories' own errors unchanged. Cancelling the collector cancels the request.
+ * blank, and with the repositories' own errors unchanged (a rewrite cut off at the output limit is
+ * [RewriteError.Truncated], so it never completes). Cancelling the collector cancels the request.
  * A finished rewrite is saved to history only when history is turned on; a failed save does not fail the rewrite.
  */
 class RewriteTextUseCase(

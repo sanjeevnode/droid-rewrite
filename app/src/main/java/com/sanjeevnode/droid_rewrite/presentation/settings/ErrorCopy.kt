@@ -39,7 +39,8 @@ object ErrorCopies {
             is RewriteError.Overloaded -> ErrorCopy(R.string.settings_error_overloaded, listOf(name))
             is RewriteError.Network -> ErrorCopy(R.string.settings_error_network, listOf(name))
             is RewriteError.Timeout -> ErrorCopy(R.string.settings_error_timeout, listOf(name))
-            is RewriteError.Server, is RewriteError.EmptyResponse -> ErrorCopy(R.string.settings_error_server, listOf(name))
+            is RewriteError.Server, is RewriteError.EmptyResponse, is RewriteError.Truncated ->
+                ErrorCopy(R.string.settings_error_server, listOf(name))
             is RewriteError.BadRequest, is RewriteError.ModelUnavailable ->
                 cause.detail?.takeIf { it.isNotBlank() }?.let { ErrorCopy(R.string.settings_error_provider_said, listOf(name, it.trim())) }
                     ?: ErrorCopy(R.string.settings_error_server, listOf(name))

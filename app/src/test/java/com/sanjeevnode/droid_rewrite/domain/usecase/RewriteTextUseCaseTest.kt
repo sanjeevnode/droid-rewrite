@@ -288,6 +288,18 @@ class RewriteTextUseCaseTest {
     }
 
     @Test
+    fun aRewriteCutOffAtTheOutputLimitIsNeitherCompletedNorSaved() = runTest {
+        rewrite.deltas = listOf("The start of a long")
+        rewrite.failure = RewriteError.Truncated(Provider.GEMINI, "gemini-3.5-flash")
+
+        val outcome = useCase("text").outcome()
+
+        assertEquals(RewriteError.Truncated(Provider.GEMINI, "gemini-3.5-flash"), outcome.error)
+        assertTrue(outcome.emissions.none { it is RewriteProgress.Completed })
+        assertTrue(history.entries.value.isEmpty())
+    }
+
+    @Test
     fun blankResultIsEmptyResponse() = runTest {
         rewrite.deltas = listOf(" ", "\n")
 

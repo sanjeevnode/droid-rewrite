@@ -58,6 +58,7 @@ class RewriteErrorCopyTest {
             RewriteError.Network(Provider.GEMINI, null),
             RewriteError.Timeout(Provider.GEMINI, 15),
             RewriteError.EmptyResponse(Provider.GEMINI),
+            RewriteError.Truncated(Provider.ANTHROPIC, "claude-haiku-5-5"),
             RewriteError.StorageReset,
         )
         errors.forEach { error ->

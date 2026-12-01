@@ -62,13 +62,48 @@ class AnthropicClientTest {
         assertEquals(60_000, request.timeoutMillis)
         val body = JSONObject(request.body.orEmpty())
         assertEquals(model, body.getString("model"))
-        assertEquals(4096, body.getInt("max_tokens"))
+        assertEquals(8192, body.getInt("max_tokens"))
         assertEquals("Be plain.", body.getString("system"))
         assertTrue(body.getBoolean("stream"))
         val messages = body.getJSONArray("messages")
         assertEquals(1, messages.length())
         assertEquals("user", messages.getJSONObject(0).getString("role"))
         assertEquals("Some text", messages.getJSONObject(0).getString("content"))
+    }
+
+    @Test
+    fun aModelWithALowerOutputLimitIsAskedAgainWithFewerTokensAndRemembered() = runTest {
+        val tooMany = """{"type": "error", "error": {"type": "invalid_request_error", "message": "max_tokens: 8192 > 4096, which is the maximum allowed number of output tokens for $model"}}"""
+        val rejected = transport.enqueueStream(400, tooMany)
+        transport.enqueueStream(200, messageStart + textDelta("Done") + messageEnd)
+        transport.enqueueStream(200, messageStart + textDelta("Again") + messageEnd)
+
+        assertEquals(listOf("Done"), rewrite())
+        assertEquals(listOf("Again"), rewrite())
+
+        assertEquals(1, rejected.closeCount)
+        val limits = transport.requests.map { JSONObject(it.body.orEmpty()).getInt("max_tokens") }
+        assertEquals(listOf(8192, 4096, 4096), limits)
+    }
+
+    @Test
+    fun anotherBadRequestIsNotRetried() = runTest {
+        transport.enqueueStream(400, """{"type": "error", "error": {"type": "invalid_request_error", "message": "messages: text content blocks must be non-empty"}}""")
+
+        val error = rewriteErrorOf { rewrite() }
+
+        assertTrue(error is RewriteError.BadRequest)
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test
+    fun aStreamCutOffByTheOutputLimitIsTruncatedNotAResult() = runTest {
+        val cutOff = "event: message_delta\n" +
+            """data: {"type": "message_delta", "delta": {"stop_reason": "max_tokens", "stop_sequence": null}, "usage": {"output_tokens": 8192}}""" +
+            "\n\n"
+        transport.enqueueStream(200, messageStart + textDelta("The start of a long") + cutOff)
+
+        assertEquals(RewriteError.Truncated(Provider.ANTHROPIC, model), rewriteErrorOf { rewrite() })
     }
 
     @Test

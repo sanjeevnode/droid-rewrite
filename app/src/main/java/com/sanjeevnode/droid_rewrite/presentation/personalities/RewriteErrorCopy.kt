@@ -58,6 +58,9 @@ fun Resources.errorCopy(error: RewriteError?): ErrorCopy {
                 getString(R.string.personalities_error_timeout_message)
         is RewriteError.EmptyResponse ->
             getString(R.string.personalities_error_empty_title, provider) to getString(R.string.personalities_error_empty_message)
+        is RewriteError.Truncated ->
+            getString(R.string.personalities_error_truncated_title) to
+                getString(R.string.personalities_error_truncated_message, provider)
         RewriteError.StorageReset ->
             getString(R.string.personalities_error_storage_reset_title) to
                 getString(R.string.personalities_error_storage_reset_message)

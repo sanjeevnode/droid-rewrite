@@ -78,6 +78,14 @@ class OpenAiClientTest {
     }
 
     @Test
+    fun aStreamCutOffByTheOutputLimitIsTruncatedNotAResult() = runTest {
+        val cutOff = """{"choices": [{"index": 0, "delta": {}, "finish_reason": "length"}]}"""
+        transport.enqueueStream(200, sseData(delta("The start of a long"), cutOff, "[DONE]"))
+
+        assertEquals(RewriteError.Truncated(Provider.OPENAI, model), rewriteErrorOf { rewrite() })
+    }
+
+    @Test
     fun streamWithoutContentIsEmptyResponse() = runTest {
         transport.enqueueStream(200, sseData("""{"choices": [{"index": 0, "delta": {"role": "assistant"}}]}""", "[DONE]"))
         assertEquals(RewriteError.EmptyResponse(Provider.OPENAI), rewriteErrorOf { rewrite() })

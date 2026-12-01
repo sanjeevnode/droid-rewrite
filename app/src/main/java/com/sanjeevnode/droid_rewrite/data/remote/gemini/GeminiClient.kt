@@ -9,9 +9,9 @@ import com.sanjeevnode.droid_rewrite.data.remote.http.HttpTransport
 import com.sanjeevnode.droid_rewrite.data.remote.http.StreamingResponse
 import com.sanjeevnode.droid_rewrite.data.remote.objects
 import com.sanjeevnode.droid_rewrite.data.remote.parseJsonObject
+import com.sanjeevnode.droid_rewrite.data.remote.sse.SseEvent
 import com.sanjeevnode.droid_rewrite.data.remote.stringOrNull
 import com.sanjeevnode.droid_rewrite.data.remote.strings
-import com.sanjeevnode.droid_rewrite.data.remote.sse.SseEvent
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import kotlinx.coroutines.CancellationException
@@ -108,7 +108,10 @@ class GeminiClient(
         }
     }
 
-    /** The text of one stream chunk; throws for a blocked prompt or response and for error chunks. */
+    /**
+     * The text of one stream chunk; throws for a blocked prompt or response, for error chunks, and for
+     * `finishReason: MAX_TOKENS` (the output limit cut the rewrite off).
+     */
     private fun textOf(event: SseEvent, model: String, apiKey: String): String? {
         val chunk = parseJsonObject(event.data) ?: return null
         if (chunk.optJSONObject("error") != null) {
@@ -126,6 +129,7 @@ class GeminiClient(
         if (finishReason in BLOCKED_FINISH_REASONS) {
             throw RewriteError.BadRequest(Provider.GEMINI, "Gemini blocked the response (finishReason: $finishReason).", null)
         }
+        if (finishReason == MAX_TOKENS_FINISH_REASON) throw RewriteError.Truncated(Provider.GEMINI, model)
         return text
     }
 
@@ -165,5 +169,8 @@ class GeminiClient(
 
         /** Finish reasons that mean Gemini withheld the output (safety and policy filters). */
         private val BLOCKED_FINISH_REASONS = setOf("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII")
+
+        /** The finish reason of a response the output limit cut off. */
+        private const val MAX_TOKENS_FINISH_REASON = "MAX_TOKENS"
     }
 }

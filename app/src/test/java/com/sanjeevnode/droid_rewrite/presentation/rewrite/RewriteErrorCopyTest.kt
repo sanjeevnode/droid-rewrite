@@ -30,6 +30,7 @@ class RewriteErrorCopyTest {
             RewriteError.Network(provider, "Could not connect to the server."),
             RewriteError.Timeout(provider, 45),
             RewriteError.EmptyResponse(provider),
+            RewriteError.Truncated(provider, "model-a"),
         )
     } + RewriteError.StorageReset
 

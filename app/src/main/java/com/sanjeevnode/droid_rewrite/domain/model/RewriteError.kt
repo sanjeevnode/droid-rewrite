@@ -49,6 +49,12 @@ sealed class RewriteError(
     /** HTTP 200 with no text. */
     data class EmptyResponse(override val provider: Provider) : RewriteError(provider, null, 200)
 
+    /**
+     * The model stopped at its output limit before the rewrite was finished. A cut-off rewrite is never offered as
+     * a result (Replace would swap the user's whole selection for part of it), so it fails with this instead.
+     */
+    data class Truncated(override val provider: Provider, val model: String?) : RewriteError(provider, null, null)
+
     /** The device's encryption key was lost (for example after a restore) and saved data had to be reset. */
     data object StorageReset : RewriteError(null, null, null) {
         private fun readResolve(): Any = StorageReset

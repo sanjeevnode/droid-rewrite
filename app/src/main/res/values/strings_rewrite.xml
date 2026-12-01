@@ -62,6 +62,8 @@
     </plurals>
     <string name="rewrite_error_empty_title">%1$s sent back no text</string>
     <string name="rewrite_error_empty_message">Try again, or pick another %1$s model.</string>
+    <string name="rewrite_error_truncated_title">The rewrite was cut off</string>
+    <string name="rewrite_error_truncated_message">%1$s stopped at its length limit before the end. Select less text and try again.</string>
     <string name="rewrite_error_storage_reset_title">Your saved settings were reset</string>
     <string name="rewrite_error_storage_reset_message">This device could not unlock them. Add your API key again in Settings.</string>
     <string name="rewrite_error_unknown_title">Something went wrong</string>

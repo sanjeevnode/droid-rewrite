@@ -57,6 +57,7 @@ object RewriteErrorCopy {
             is RewriteError.Timeout -> res(R.string.rewrite_error_timeout_title) to
                 UiText.Plural(R.plurals.rewrite_error_timeout_message, rewriteError.seconds, listOf(rewriteError.seconds))
             is RewriteError.EmptyResponse -> res(R.string.rewrite_error_empty_title) to res(R.string.rewrite_error_empty_message)
+            is RewriteError.Truncated -> res(R.string.rewrite_error_truncated_title) to res(R.string.rewrite_error_truncated_message)
             RewriteError.StorageReset ->
                 UiText.Res(R.string.rewrite_error_storage_reset_title) to UiText.Res(R.string.rewrite_error_storage_reset_message)
         }
@@ -70,6 +71,7 @@ object RewriteErrorCopy {
             is RewriteError.QuotaExceeded -> error.model
             is RewriteError.Overloaded -> error.model
             is RewriteError.ModelUnavailable -> error.model
+            is RewriteError.Truncated -> error.model
             else -> null
         } ?: requestModel
         val summary = listOfNotNull(error.httpStatus?.let { "HTTP $it" }, model?.takeIf { it.isNotBlank() }).joinToString(" · ")

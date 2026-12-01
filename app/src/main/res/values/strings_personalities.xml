@@ -82,6 +82,8 @@
     <string name="personalities_error_timeout_message">Try again, or allow more time in Settings.</string>
     <string name="personalities_error_empty_title">%1$s sent back no text.</string>
     <string name="personalities_error_empty_message">Try again, or try another model.</string>
+    <string name="personalities_error_truncated_title">The rewrite was cut off.</string>
+    <string name="personalities_error_truncated_message">%1$s stopped at its length limit. Try a shorter sample.</string>
     <string name="personalities_error_storage_reset_title">Saved data was reset.</string>
     <string name="personalities_error_storage_reset_message">Add your API keys again in Settings.</string>
     <string name="personalities_error_unknown_title">Something went wrong.</string>

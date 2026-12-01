@@ -10,6 +10,7 @@ import com.sanjeevnode.droid_rewrite.data.remote.parseJsonObject
 import com.sanjeevnode.droid_rewrite.data.remote.sse.SseEvent
 import com.sanjeevnode.droid_rewrite.data.remote.stringOrNull
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.json.JSONArray
@@ -37,13 +38,16 @@ class OpenAiClient(
             http.emitDeltas(this, response, model, apiKey, timeoutMillis) { event -> textOf(event, model, apiKey) }
         }
 
-    /** `choices[0].delta.content` of one chunk; an `error` chunk throws. */
+    /**
+     * `choices[0].delta.content` of one chunk. An `error` chunk throws, and so does `finish_reason: length`: the
+     * output limit cut the rewrite off.
+     */
     private fun textOf(event: SseEvent, model: String, apiKey: String): String? {
         val chunk = parseJsonObject(event.data) ?: return null
         if (!chunk.isNull("error")) throw RemoteErrorMapper.fromStreamError(Provider.OPENAI, event.data, model, apiKey)
-        return chunk.optJSONArray("choices").objects().firstOrNull()
-            ?.optJSONObject("delta")
-            ?.stringOrNull("content")
+        val choice = chunk.optJSONArray("choices").objects().firstOrNull() ?: return null
+        if (choice.stringOrNull("finish_reason") == LENGTH_FINISH_REASON) throw RewriteError.Truncated(Provider.OPENAI, model)
+        return choice.optJSONObject("delta")?.stringOrNull("content")
     }
 
     private fun requestBody(model: String, system: String, text: String): String {
@@ -66,5 +70,6 @@ class OpenAiClient(
         const val MODELS_URL = "$BASE_URL/models"
         const val CHAT_COMPLETIONS_URL = "$BASE_URL/chat/completions"
         const val AUTHORIZATION_HEADER = "Authorization"
+        private const val LENGTH_FINISH_REASON = "length"
     }
 }

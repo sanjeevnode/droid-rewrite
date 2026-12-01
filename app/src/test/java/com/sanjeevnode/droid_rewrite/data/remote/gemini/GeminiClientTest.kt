@@ -167,6 +167,14 @@ class GeminiClientTest {
     }
 
     @Test
+    fun aResponseCutOffByTheOutputLimitIsTruncatedNotAResult() = runTest {
+        val cutOff = """{"candidates": [{"content": {"parts": [{"text": " and then"}], "role": "model"}, "finishReason": "MAX_TOKENS"}]}"""
+        transport.enqueueStream(200, sseData(chunk("The start of a long"), cutOff))
+
+        assertEquals(RewriteError.Truncated(Provider.GEMINI, model), rewriteError())
+    }
+
+    @Test
     fun streamWithoutTextIsEmptyResponse() = runTest {
         transport.enqueueStream(200, sseData("""{"candidates": [{"content": {"parts": [], "role": "model"}, "finishReason": "STOP"}]}"""))
         assertEquals(RewriteError.EmptyResponse(Provider.GEMINI), rewriteError())
