@@ -317,6 +317,30 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun aPassingKeyTestClearsTheModelErrorButNotARunningRefresh() = runTest {
+        keys.setKey(Provider.GEMINI, "AIza-saved")
+        models.failure = RewriteError.Network(Provider.GEMINI, "reset")
+        val firstCallWaits = FirstCallGatedModelRepository(models)
+        val vm = viewModel(firstCallWaits)
+        observe(vm)
+        vm.refreshModels(Provider.GEMINI)
+        assertTrue(vm.card(Provider.GEMINI).modelsLoading)
+
+        models.failure = null
+        vm.onKeyChange(Provider.GEMINI, "AIza-new")
+        vm.testKey(Provider.GEMINI)
+        assertEquals(KeyTestState.Valid(geminiModels.size), vm.card(Provider.GEMINI).keyTest)
+        assertTrue(vm.card(Provider.GEMINI).modelsLoading)
+        vm.refreshModels(Provider.GEMINI)
+        assertEquals("the waiting refresh and the key test; the second refresh tap is ignored", 2, firstCallWaits.calls)
+
+        firstCallWaits.open()
+        advanceUntilIdle()
+        assertFalse(vm.card(Provider.GEMINI).modelsLoading)
+        assertNull(vm.card(Provider.GEMINI).modelsError)
+    }
+
+    @Test
     fun refreshModelsWithoutAKeyAsksForOne() = runTest {
         val vm = viewModel()
         observe(vm)

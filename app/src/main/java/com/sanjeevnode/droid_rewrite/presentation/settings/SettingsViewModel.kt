@@ -119,7 +119,8 @@ class SettingsViewModel(
                 )
             }
             if (result is KeyTestState.Valid) {
-                modelLoads.update { it + (provider to ModelLoad()) }
+                // The new list is cached: clear an old loading error, but leave a refresh that is still running alone.
+                modelLoads.update { it + (provider to it.getValue(provider).copy(error = null)) }
                 feedback.trySend(KeyFeedback.Accepted)
             } else {
                 feedback.trySend(KeyFeedback.Rejected)
