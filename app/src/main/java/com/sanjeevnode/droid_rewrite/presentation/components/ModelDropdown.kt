@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
@@ -29,11 +29,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
@@ -105,12 +108,16 @@ fun ModelDropdown(
                             .fillMaxWidth()
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = models.isNotEmpty()),
                     )
-                    ExposedDropdownMenu(
+                    // A focusable DropdownMenu, not ExposedDropdownMenu: for a read-only anchor the exposed menu's
+                    // window is flagged FLAG_ALT_FOCUSABLE_IM, so the soft keyboard could never reach the search box.
+                    DropdownMenu(
                         expanded = expanded,
                         onDismissRequest = {
                             expanded = false
                             query = ""
                         },
+                        modifier = Modifier.exposedDropdownSize(matchAnchorWidth = true),
+                        properties = PopupProperties(focusable = true),
                         shape = RewriteShapes.sm,
                         containerColor = scheme.surfaceContainer,
                     ) {
@@ -138,6 +145,7 @@ fun ModelDropdown(
         if (loading && models.isNotEmpty()) RewriteLinearProgress(Modifier.fillMaxWidth())
         if (error != null) {
             Row(
+                modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space4),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
