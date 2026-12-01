@@ -73,6 +73,7 @@ fun HomeScreen(onOpenPersonalities: () -> Unit, onOpenSettings: () -> Unit, modi
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val copiedText = stringResource(R.string.home_copied)
+    val writeFailedText = stringResource(R.string.home_write_failed)
     val originalLabel = stringResource(R.string.home_clip_original)
     val resultLabel = stringResource(R.string.home_clip_result)
     LaunchedEffect(viewModel) {
@@ -82,6 +83,10 @@ fun HomeScreen(onOpenPersonalities: () -> Unit, onOpenSettings: () -> Unit, modi
                     val systemConfirms = context.copyText(effect.text, label = if (effect.isResult) resultLabel else originalLabel)
                     haptics.confirm()
                     if (!systemConfirms) Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
+                }
+                HomeEffect.WriteFailed -> {
+                    haptics.reject()
+                    Toast.makeText(context, writeFailedText, Toast.LENGTH_LONG).show()
                 }
             }
         }

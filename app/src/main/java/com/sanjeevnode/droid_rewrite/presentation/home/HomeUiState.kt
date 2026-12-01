@@ -63,4 +63,7 @@ data class ModelLoadError(val provider: Provider, val error: RewriteError?)
 sealed interface HomeEffect {
     /** Copy [text] to the clipboard; [isResult] tells the rewritten text from the original. */
     data class Copy(val text: String, val isResult: Boolean) : HomeEffect
+
+    /** A choice could not be saved (the store failed); the screen still shows what is stored. */
+    data object WriteFailed : HomeEffect
 }

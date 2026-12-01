@@ -8,12 +8,15 @@ import com.sanjeevnode.droid_rewrite.domain.model.Personality
 import com.sanjeevnode.droid_rewrite.domain.repository.PersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.usecase.DeletePersonalityUseCase
+import com.sanjeevnode.droid_rewrite.presentation.main.launchWrite
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /** A destructive action waiting for the user's confirmation. */
 sealed interface PersonalityConfirmation {
@@ -30,6 +33,12 @@ data class PersonalitiesUiState(
     val activeId: String = DefaultPersonalities.PLAIN_ENGLISH_ID,
     val confirmation: PersonalityConfirmation? = null,
 )
+
+/** One-off Personalities events. */
+sealed interface PersonalitiesEffect {
+    /** A change could not be saved (the store failed); the list still shows what is stored. */
+    data object WriteFailed : PersonalitiesEffect
+}
 
 /** What the Personalities screen can ask for. [PersonalitiesViewModel] implements it. */
 @Stable
@@ -58,6 +67,10 @@ class PersonalitiesViewModel(
 ) : ViewModel(), PersonalitiesActions {
 
     private val confirmation = MutableStateFlow<PersonalityConfirmation?>(null)
+    private val effectChannel = Channel<PersonalitiesEffect>(Channel.BUFFERED)
+
+    /** One-off effects (a change that could not be saved). */
+    val effects: Flow<PersonalitiesEffect> = effectChannel.receiveAsFlow()
 
     val uiState: StateFlow<PersonalitiesUiState> =
         combine(personalities.personalities, settings.settings, confirmation) { list, current, pending ->
@@ -70,11 +83,11 @@ class PersonalitiesViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PersonalitiesUiState())
 
     override fun activate(id: String) {
-        viewModelScope.launch { settings.update { it.copy(activePersonalityId = id) } }
+        write { settings.update { it.copy(activePersonalityId = id) } }
     }
 
     override fun reorder(orderedIds: List<String>) {
-        viewModelScope.launch { personalities.reorder(orderedIds) }
+        write { personalities.reorder(orderedIds) }
     }
 
     override fun moveUp(id: String) = moveBy(id, -1)
@@ -90,7 +103,7 @@ class PersonalitiesViewModel(
     }
 
     override fun duplicate(id: String) {
-        viewModelScope.launch { personalities.duplicate(id) }
+        write { personalities.duplicate(id) }
     }
 
     override fun requestDelete(id: String) {
@@ -106,7 +119,7 @@ class PersonalitiesViewModel(
     override fun confirm() {
         val pending = confirmation.value ?: return
         confirmation.value = null
-        viewModelScope.launch {
+        write {
             when (pending) {
                 is PersonalityConfirmation.Delete -> deletePersonality(pending.personality.id)
                 is PersonalityConfirmation.Reset -> personalities.resetBuiltIn()
@@ -117,6 +130,9 @@ class PersonalitiesViewModel(
     override fun dismissConfirmation() {
         confirmation.value = null
     }
+
+    private fun write(block: suspend () -> Unit) =
+        launchWrite(onFailure = { effectChannel.send(PersonalitiesEffect.WriteFailed) }, block = block)
 
     private fun find(id: String): Personality? = uiState.value.personalities.firstOrNull { it.id == id }
 

@@ -42,6 +42,7 @@
     <string name="home_history_off_action">Turn on in Settings</string>
     <string name="home_loading">Loading</string>
     <string name="home_copied">Copied</string>
+    <string name="home_write_failed">Couldn\'t save that change. Try again.</string>
     <string name="home_clip_original">Original text</string>
     <string name="home_clip_result">Rewritten text</string>
 </resources>

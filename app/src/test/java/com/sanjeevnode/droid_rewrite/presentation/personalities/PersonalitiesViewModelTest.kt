@@ -1,12 +1,12 @@
 package com.sanjeevnode.droid_rewrite.presentation.personalities
 
-import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.usecase.DeletePersonalityUseCase
 import com.sanjeevnode.droid_rewrite.presentation.main.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -23,7 +23,7 @@ class PersonalitiesViewModelTest {
     @get:Rule val mainDispatcher = MainDispatcherRule()
 
     private val settings = FakeSettingsRepository()
-    private val personalities = FakePersonalityRepository()
+    private val personalities = FailingPersonalityRepository()
     private val viewModel by lazy { PersonalitiesViewModel(personalities, settings, DeletePersonalityUseCase(personalities, settings)) }
     private val state: PersonalitiesUiState get() = viewModel.uiState.value
     private val ids: List<String> get() = personalities.personalities.value.map { it.id }
@@ -63,6 +63,25 @@ class PersonalitiesViewModelTest {
         viewModel.reorder(reversed)
         assertEquals(reversed, ids)
         assertEquals(reversed, state.personalities.map { it.id })
+    }
+
+    @Test
+    fun aFailedWriteIsReportedAndChangesNothing() = runTest {
+        subscribe()
+        val start = ids
+        personalities.failWrites = true
+
+        viewModel.reorder(start.reversed())
+        assertEquals(PersonalitiesEffect.WriteFailed, viewModel.effects.first())
+        viewModel.duplicate(start.first())
+        assertEquals(PersonalitiesEffect.WriteFailed, viewModel.effects.first())
+        viewModel.requestDelete("starter-shorter")
+        viewModel.confirm()
+        assertEquals(PersonalitiesEffect.WriteFailed, viewModel.effects.first())
+
+        assertEquals(start, ids)
+        assertEquals(start, state.personalities.map { it.id })
+        assertNull(state.confirmation)
     }
 
     @Test

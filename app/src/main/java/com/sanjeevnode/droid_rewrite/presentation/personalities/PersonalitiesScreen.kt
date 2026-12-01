@@ -1,5 +1,6 @@
 package com.sanjeevnode.droid_rewrite.presentation.personalities
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -69,6 +71,19 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 fun PersonalitiesScreen(onOpenEditor: (personalityId: String?) -> Unit, modifier: Modifier = Modifier) {
     val viewModel = rewriteViewModel { c -> PersonalitiesViewModel(c.personalityRepository, c.settingsRepository, c.deletePersonality) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val writeFailed = stringResource(R.string.personalities_write_failed)
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                PersonalitiesEffect.WriteFailed -> {
+                    haptics.reject()
+                    Toast.makeText(context, writeFailed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
     PersonalitiesContent(state = state, actions = viewModel, onOpenEditor = onOpenEditor, modifier = modifier)
 }
 

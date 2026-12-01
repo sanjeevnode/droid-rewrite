@@ -15,6 +15,7 @@
     <string name="personalities_reset_body">Its name, icon, prompt and model go back to the defaults.</string>
     <string name="personalities_reset_confirm">Reset</string>
     <string name="personalities_cancel">Cancel</string>
+    <string name="personalities_write_failed">Couldn\'t save that change. Try again.</string>
 
     <!-- Editor -->
     <string name="personalities_editor_title_edit">Edit personality</string>

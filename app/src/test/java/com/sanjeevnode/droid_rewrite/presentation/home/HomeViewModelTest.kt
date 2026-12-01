@@ -10,6 +10,7 @@ import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.HistoryEntry
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.presentation.main.MainDispatcherRule
@@ -25,6 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -36,9 +38,19 @@ class HomeViewModelTest {
     private val keys = FakeApiKeyRepository()
     private val models = FakeModelRepository()
 
+    /** Settings whose writes throw while [failWrites] is true, like a full disk would. */
+    private val failingSettings = object : SettingsRepository by settings {
+        var failWrites = false
+
+        override suspend fun update(transform: (AppSettings) -> AppSettings) {
+            if (failWrites) throw IOException("No space left on device")
+            this@HomeViewModelTest.settings.update(transform)
+        }
+    }
+
     private val viewModel by lazy {
         HomeViewModel(
-            settings = settings,
+            settings = failingSettings,
             personalities = personalities,
             history = history,
             apiKeys = keys,
@@ -223,6 +235,22 @@ class HomeViewModelTest {
 
         settings.update { AppSettings() }
         assertTrue(state.historyEnabled)
+    }
+
+    @Test
+    fun aChoiceThatCannotBeSavedIsReportedInsteadOfCrashing() = runTest {
+        keys.setKey(Provider.ANTHROPIC, "key")
+        subscribe()
+        failingSettings.failWrites = true
+
+        viewModel.selectProvider(Provider.ANTHROPIC)
+
+        assertEquals(HomeEffect.WriteFailed, viewModel.effects.first())
+        assertEquals(Provider.GEMINI, state.activeProvider)
+
+        failingSettings.failWrites = false
+        viewModel.selectProvider(Provider.ANTHROPIC)
+        assertEquals(Provider.ANTHROPIC, state.activeProvider)
     }
 
     @Test

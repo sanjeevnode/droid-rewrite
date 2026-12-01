@@ -16,6 +16,7 @@ import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.usecase.ActiveSetup
 import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
+import com.sanjeevnode.droid_rewrite.presentation.main.launchWrite
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,7 +76,7 @@ class HomeViewModel(
     private val local = MutableStateFlow(LocalState())
     private val effectChannel = Channel<HomeEffect>(Channel.BUFFERED)
 
-    /** One-off effects (copy to clipboard). */
+    /** One-off effects (copy to clipboard, a change that could not be saved). */
     val effects: Flow<HomeEffect> = effectChannel.receiveAsFlow()
 
     private val cachedModels: Flow<Map<Provider, List<String>>> =
@@ -109,11 +110,11 @@ class HomeViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeUiState(playgroundText = local.value.playgroundText))
 
     override fun selectProvider(provider: Provider) {
-        viewModelScope.launch { settings.update { it.copy(activeProvider = provider) } }
+        write { settings.update { it.copy(activeProvider = provider) } }
     }
 
     override fun selectModel(provider: Provider, model: String) {
-        viewModelScope.launch { settings.update { it.copy(selectedModels = it.selectedModels + (provider to model)) } }
+        write { settings.update { it.copy(selectedModels = it.selectedModels + (provider to model)) } }
     }
 
     override fun refreshModels(provider: Provider) {
@@ -135,7 +136,7 @@ class HomeViewModel(
     }
 
     override fun selectPersonality(id: String) {
-        viewModelScope.launch { settings.update { it.copy(activePersonalityId = id) } }
+        write { settings.update { it.copy(activePersonalityId = id) } }
     }
 
     override fun toggleHistoryEntry(id: String) {
@@ -153,12 +154,14 @@ class HomeViewModel(
 
     override fun clearHistory() {
         local.update { it.copy(expandedHistoryId = null) }
-        viewModelScope.launch { history.clear() }
+        write { history.clear() }
     }
 
     override fun updatePlayground(text: String) {
         local.update { it.copy(playgroundText = text) }
     }
+
+    private fun write(block: suspend () -> Unit) = launchWrite(onFailure = { effectChannel.send(HomeEffect.WriteFailed) }, block = block)
 
     private companion object {
         /** Keep collecting through a configuration change. */
