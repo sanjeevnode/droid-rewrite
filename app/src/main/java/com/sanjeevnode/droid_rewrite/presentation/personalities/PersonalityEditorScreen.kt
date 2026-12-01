@@ -156,12 +156,12 @@ fun PersonalityEditorContent(
             EditorForm(
                 state = state,
                 actions = actions,
-                iconModifier = iconModifier,
                 onMoreIcons = { iconSheetOpen = true },
                 onReset = { confirmReset = true },
                 modifier = Modifier
                     .padding(padding)
                     .consumeWindowInsets(padding),
+                iconModifier = iconModifier,
             )
         }
     }
@@ -208,10 +208,10 @@ fun PersonalityEditorContent(
 private fun EditorForm(
     state: PersonalityEditorUiState,
     actions: PersonalityEditorActions,
-    iconModifier: Modifier,
     onMoreIcons: () -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
 ) {
     val draft = state.draft
     // Errors show only once the user has typed in a field and left it invalid, never on a fresh form.
