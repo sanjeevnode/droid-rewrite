@@ -68,12 +68,8 @@ sealed interface RewriteUiState {
         val copied: Boolean = false,
     ) : Working
 
-    /** The rewrite failed. [personality] is the one that was in use, when known. */
-    data class Error(
-        val copy: ErrorCopy,
-        val personality: Personality?,
-        val personalities: List<Personality>,
-    ) : RewriteUiState
+    /** The rewrite failed: what happened and what to do, with Retry and Settings. */
+    data class Error(val copy: ErrorCopy) : RewriteUiState
 }
 
 /** One-off things the screen does for the ViewModel. */

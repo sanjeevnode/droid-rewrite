@@ -342,7 +342,6 @@ class RewriteViewModelTest {
         val error = viewModel.state.value as RewriteUiState.Error
         assertEquals(UiText.Res(R.string.rewrite_error_overloaded_title, listOf("Gemini")), error.copy.title)
         assertEquals("HTTP 503 · $MODEL\nThe model is overloaded.", error.copy.details)
-        assertEquals(DefaultPersonalities.plainEnglish, error.personality)
         assertEquals(listOf(RewriteEffect.Failed), effects)
     }
 

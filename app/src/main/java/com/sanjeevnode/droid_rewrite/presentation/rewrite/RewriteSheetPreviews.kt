@@ -106,8 +106,6 @@ private fun ErrorPreview() = SheetPreviewSurface(
             message = UiText.Res(R.string.rewrite_error_overloaded_message),
             details = "HTTP 503 · gemini-3.5-flash\nThe model is overloaded. Please try again later.",
         ),
-        personality = plainEnglish,
-        personalities = personalities,
     ),
 )
 

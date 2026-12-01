@@ -87,7 +87,7 @@ class RewriteViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                fail(error, personality = null)
+                fail(error)
                 return@launch
             }
             if (askFirst != null) {
@@ -183,7 +183,7 @@ class RewriteViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                fail(error, started?.personality ?: known)
+                fail(error)
             }
         }
     }
@@ -197,12 +197,8 @@ class RewriteViewModel(
         }
     }
 
-    private fun fail(error: Exception, personality: Personality?) {
-        mutableState.value = RewriteUiState.Error(
-            copy = RewriteErrorCopy.of(error, model = model, userText = original),
-            personality = personality,
-            personalities = personalities,
-        )
+    private fun fail(error: Exception) {
+        mutableState.value = RewriteUiState.Error(RewriteErrorCopy.of(error, model = model, userText = original))
         effectChannel.trySend(RewriteEffect.Failed)
     }
 

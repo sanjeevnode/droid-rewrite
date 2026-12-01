@@ -148,8 +148,6 @@ class RewriteSheetContentTest {
                     message = UiText.Res(R.string.rewrite_error_overloaded_message),
                     details = details,
                 ),
-                personality = DefaultPersonalities.plainEnglish,
-                personalities = DefaultPersonalities.initial,
             ),
         )
 
