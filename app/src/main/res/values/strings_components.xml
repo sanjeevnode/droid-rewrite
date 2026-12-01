@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings used inside the reusable design-system components (presentation/components). -->
+<resources>
+    <!-- API key field -->
+    <string name="components_show_key">Show key</string>
+    <string name="components_hide_key">Hide key</string>
+    <string name="components_paste">Paste</string>
+    <string name="components_testing_key">Testing key…</string>
+    <plurals name="components_key_valid">
+        <item quantity="one">Key works. %d model available.</item>
+        <item quantity="other">Key works. %d models available.</item>
+    </plurals>
+
+    <!-- Prompt field -->
+    <string name="components_prompt_label">Prompt</string>
+    <plurals name="components_character_count">
+        <item quantity="one">%d character</item>
+        <item quantity="other">%d characters</item>
+    </plurals>
+
+    <!-- Model dropdown -->
+    <string name="components_model_label">Model</string>
+    <string name="components_choose_model">Choose a model</string>
+    <string name="components_no_models">No models loaded</string>
+    <string name="components_search_models">Search models</string>
+    <string name="components_no_models_match">No models match</string>
+    <string name="components_refresh_models">Refresh models</string>
+    <string name="components_loading_models">Loading models</string>
+
+    <!-- Setup card -->
+    <string name="components_provider">Provider</string>
+    <string name="components_personality">Personality</string>
+    <string name="components_no_model_chosen">No model chosen</string>
+    <string name="components_change_provider">Change provider and model</string>
+    <string name="components_change_personality">Change personality</string>
+
+    <!-- Personality card and chips -->
+    <string name="components_more_options">More options for %1$s</string>
+    <string name="components_edit">Edit</string>
+    <string name="components_duplicate">Duplicate</string>
+    <string name="components_delete">Delete</string>
+    <string name="components_reset">Reset</string>
+    <string name="components_tag_active">Active</string>
+    <string name="components_tag_built_in">Built-in</string>
+    <string name="components_use_personality">Use this personality</string>
+    <string name="components_switch_personality">Switch personality</string>
+
+    <!-- History item and compare view -->
+    <string name="components_original">Original</string>
+    <string name="components_result">Result</string>
+    <string name="components_copy_original">Copy original</string>
+    <string name="components_copy_result">Copy result</string>
+    <string name="components_expand">Show more</string>
+    <string name="components_collapse">Show less</string>
+    <string name="components_expanded">Expanded</string>
+    <string name="components_collapsed">Collapsed</string>
+
+    <!-- Error panel -->
+    <string name="components_details">Details</string>
+    <string name="components_retry">Retry</string>
+    <string name="components_settings">Settings</string>
+
+    <!-- Settings rows -->
+    <string name="components_open_in_browser">Open in browser</string>
+</resources>
