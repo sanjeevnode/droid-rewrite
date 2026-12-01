@@ -8,6 +8,7 @@ import com.sanjeevnode.droid_rewrite.data.local.softwareCipher
 import com.sanjeevnode.droid_rewrite.data.local.softwareKey
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -96,5 +97,21 @@ class EncryptedJsonSerializerTest {
         assertNull(error.cause)
         assertFalse(error.message.orEmpty().contains("SECRET"))
         assertTrue(error.message.orEmpty().contains("keys"))
+    }
+
+    @Test
+    fun storedBytesAreTheMapperJsonEncryptedWithTheStoreNameAsAssociatedData() = runTest {
+        val bytes = serializer.bytesOf(value)
+        val plaintext = String(softwareCipher(key).decrypt(bytes, "keys".toByteArray(Charsets.UTF_8)), Charsets.UTF_8)
+        assertEquals(ApiKeysJsonMapper.toJson(value).toString(), JSONObject(plaintext).toString())
+    }
+
+    @Test
+    fun aMapperFailureThrowsCorruption() = runTest {
+        val failing = object : JsonMapper<ApiKeys> by ApiKeysJsonMapper {
+            override fun fromJson(json: JSONObject): ApiKeys = throw IllegalStateException("bad shape")
+        }
+        val reader = EncryptedJsonSerializer("keys", ApiKeys(), failing, softwareCipher(key))
+        assertCorruption(serializer.bytesOf(value), reader)
     }
 }

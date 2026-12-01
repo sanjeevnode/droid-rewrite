@@ -9,6 +9,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.security.GeneralSecurityException
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
 
 class AesGcmCipherTest {
     private val key = softwareKey()
@@ -80,5 +82,25 @@ class AesGcmCipherTest {
         val counting = AesGcmCipher { calls++; key }
         counting.decrypt(counting.encrypt(plaintext, ad), ad)
         assertEquals(2, calls)
+    }
+
+    @Test
+    fun layoutIsIvPrefixThenGcmOutputWithTheAssociatedData() {
+        val sealed = cipher.encrypt(plaintext, ad)
+        val raw = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed.copyOfRange(0, 12)))
+            updateAAD(ad)
+        }
+        assertArrayEquals(plaintext, raw.doFinal(sealed, 12, sealed.size - 12))
+    }
+
+    @Test
+    fun outputOfAPlainGcmCipherWithAPrefixedIvDecrypts() {
+        val iv = ByteArray(12) { it.toByte() }
+        val raw = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+            updateAAD(ad)
+        }
+        assertArrayEquals(plaintext, cipher.decrypt(iv + raw.doFinal(plaintext), ad))
     }
 }
