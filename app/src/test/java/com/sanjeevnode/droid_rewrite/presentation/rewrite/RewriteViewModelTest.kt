@@ -470,6 +470,128 @@ class RewriteViewModelTest {
         assertFalse((viewModel.state.value as RewriteUiState.Result).copied)
     }
 
+    @Test
+    fun closingRemembersHowTheSheetEndsAndIgnoresLaterRequests() = runTest {
+        val replaced = viewModel()
+        replaced.start(editable())
+        advanceUntilIdle()
+        assertNull(replaced.closing)
+        replaced.replace()
+        replaced.dismiss()
+        replaced.openSettings()
+        assertEquals(RewriteEffect.Finish("Hello world."), replaced.closing)
+
+        val dismissed = viewModel()
+        dismissed.start(editable())
+        dismissed.dismiss()
+        dismissed.replace()
+        assertEquals(RewriteEffect.Finish(null), dismissed.closing)
+
+        val settingsOpened = viewModel()
+        settingsOpened.start(editable())
+        advanceUntilIdle()
+        settingsOpened.openSettings()
+        assertEquals(RewriteEffect.OpenSettings, settingsOpened.closing)
+    }
+
+    @Test
+    fun autoReplaceIsRememberedAsTheWayTheSheetCloses() = runTest {
+        settings.update { it.copy(autoReplace = true) }
+        val viewModel = viewModel()
+
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        assertEquals(RewriteEffect.Finish("Hello world."), viewModel.closing)
+    }
+
+    @Test
+    fun everyRewriteErrorBecomesTheErrorStateWithItsCopy() = runTest {
+        val errors = listOf(
+            RewriteError.MissingKey(Provider.GEMINI),
+            RewriteError.InvalidKey(Provider.GEMINI, "API key not valid.", 400),
+            RewriteError.NoModel(Provider.GEMINI),
+            RewriteError.QuotaExceeded(Provider.GEMINI, MODEL, "Quota exceeded."),
+            RewriteError.Overloaded(Provider.GEMINI, MODEL, "Overloaded.", 503),
+            RewriteError.ModelUnavailable(Provider.GEMINI, MODEL, "Not available."),
+            RewriteError.BadRequest(Provider.GEMINI, "Invalid argument.", 400),
+            RewriteError.Server(Provider.GEMINI, "Internal error.", 500),
+            RewriteError.Network(Provider.GEMINI, "Could not connect to the server."),
+            RewriteError.Timeout(Provider.GEMINI, 30),
+            RewriteError.EmptyResponse(Provider.GEMINI),
+            RewriteError.StorageReset,
+        )
+        for (error in errors) {
+            rewrite.deltas = emptyList()
+            rewrite.failure = error
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            viewModel.start(editable())
+            advanceUntilIdle()
+
+            val state = viewModel.state.value as RewriteUiState.Error
+            assertEquals("$error", RewriteErrorCopy.of(error, model = MODEL, userText = ORIGINAL), state.copy)
+            assertTrue("$error has a headline", state.copy.title.let { it is UiText.Res && it.id != 0 })
+            assertEquals("$error rejects", listOf(RewriteEffect.Failed), effects)
+        }
+    }
+
+    @Test
+    fun aFailureMidStreamReplacesThePartialTextWithTheError() = runTest {
+        rewrite.deltas = listOf("Hel")
+        rewrite.failure = RewriteError.Network(Provider.GEMINI, "The connection failed.")
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value is RewriteUiState.Error)
+        assertEquals(listOf(RewriteEffect.Failed), effects)
+        viewModel.replace()
+        viewModel.copy()
+        assertEquals(listOf(RewriteEffect.Failed), effects)
+    }
+
+    @Test
+    fun actionsOutsideTheirStateAreIgnored() = runTest {
+        settings.update { it.copy(askEachTime = true) }
+        val viewModel = viewModel()
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        viewModel.retry()
+        viewModel.switchPersonality(shorter.id)
+        viewModel.toggleCompare()
+        viewModel.replace()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value is RewriteUiState.Picking)
+        assertTrue(rewrite.requests.isEmpty())
+
+        viewModel.pick(shorter.id)
+        advanceUntilIdle()
+        viewModel.pick(professional.id)
+        advanceUntilIdle()
+        assertEquals(listOf(shorter.prompt), rewrite.requests.map { it.systemPrompt })
+    }
+
+    @Test
+    fun dismissingThePickerSendsNothing() = runTest {
+        settings.update { it.copy(askEachTime = true) }
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        viewModel.dismiss()
+        viewModel.pick(shorter.id)
+        advanceUntilIdle()
+
+        assertEquals(listOf(RewriteEffect.Finish(null)), effects)
+        assertTrue(rewrite.requests.isEmpty())
+    }
+
     private companion object {
         const val MODEL = "gemini-3.5-flash"
         const val ORIGINAL = "hey can u send me the report by tmrw"

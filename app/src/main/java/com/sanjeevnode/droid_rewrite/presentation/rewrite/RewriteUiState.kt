@@ -74,11 +74,14 @@ sealed interface RewriteUiState {
 
 /** One-off things the screen does for the ViewModel. */
 sealed interface RewriteEffect {
+    /** The effects that end the sheet. The ViewModel sends at most one, and keeps it in [RewriteViewModel.closing]. */
+    sealed interface Close : RewriteEffect
+
     /** Close the sheet. A non-null [result] replaces the selection in the source app; null cancels. */
-    data class Finish(val result: String?) : RewriteEffect
+    data class Finish(val result: String?) : Close
 
     /** Open the app's settings and close the sheet. */
-    data object OpenSettings : RewriteEffect
+    data object OpenSettings : Close
 
     /** Put [text] on the clipboard, then call [RewriteViewModel.showCopied] if the system shows no confirmation. */
     data class Copy(val text: String) : RewriteEffect

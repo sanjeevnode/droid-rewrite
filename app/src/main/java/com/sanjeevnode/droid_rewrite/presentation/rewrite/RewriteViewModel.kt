@@ -63,7 +63,16 @@ class RewriteViewModel(
     private var rewriteJob: Job? = null
     private var diffJob: Job? = null
     private var copiedJob: Job? = null
-    private var finished = false
+
+    /**
+     * How the sheet ends, once it has been told to; null while it is open. The screen gets it once as an effect,
+     * hides the sheet and then closes. A screen recreated during that animation (a rotation) never closes on its
+     * own, so the new activity reads this and closes at once.
+     */
+    var closing: RewriteEffect.Close? = null
+        private set
+
+    private val finished: Boolean get() = closing != null
 
     /** True once [start] has been called. The activity reads the clipboard only before that. */
     val isStarted: Boolean get() = request != null
@@ -221,9 +230,9 @@ class RewriteViewModel(
     private fun finish(result: String) = close(RewriteEffect.Finish(result))
 
     /** Ends the sheet once: cancels any work and sends [effect]; everything after it is ignored. */
-    private fun close(effect: RewriteEffect) {
+    private fun close(effect: RewriteEffect.Close) {
         if (finished) return
-        finished = true
+        closing = effect
         cancelWork()
         effectChannel.trySend(effect)
     }

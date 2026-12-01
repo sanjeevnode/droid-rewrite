@@ -47,6 +47,11 @@ class RewriteActivity : ComponentActivity() {
         skipWindowAnimations()
         setResult(Activity.RESULT_CANCELED)
         request = intent.toRewriteRequest()
+        // Recreated while the sheet was animating away: the previous instance never got to close.
+        viewModel.closing?.let { closing ->
+            close(closing)
+            return
+        }
         if (!request.needsClipboard) viewModel.start(request)
 
         setContent {
@@ -54,7 +59,7 @@ class RewriteActivity : ComponentActivity() {
             val settings: AppSettings? by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
             settings?.let { current ->
                 RewriteTheme(themeMode = current.themeMode, matchWallpaperColors = current.matchWallpaperColors) {
-                    RewriteSheet(viewModel = viewModel, onFinish = ::finishWith, onOpenSettings = ::openSettings)
+                    RewriteSheet(viewModel = viewModel, onClose = ::close)
                 }
             }
         }
@@ -62,9 +67,14 @@ class RewriteActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && request.needsClipboard && !viewModel.isStarted) {
+        if (hasFocus && request.needsClipboard && !viewModel.isStarted && viewModel.closing == null) {
             viewModel.start(request.withText(readClipboardText()))
         }
+    }
+
+    private fun close(closing: RewriteEffect.Close) = when (closing) {
+        is RewriteEffect.Finish -> finishWith(closing.result)
+        RewriteEffect.OpenSettings -> openSettings()
     }
 
     /** Closes the sheet's window. A non-null [result] replaces the selection in the source app. */

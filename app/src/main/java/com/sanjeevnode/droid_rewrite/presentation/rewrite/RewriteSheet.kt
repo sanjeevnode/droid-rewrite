@@ -32,15 +32,14 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * The rewrite sheet: a Material 3 modal bottom sheet over the still-visible source app, with the content for the
  * [viewModel]'s state. It handles the ViewModel's effects: copy and share through the system, haptics, and closing.
- * Closing animates the sheet away first, then calls [onFinish] with the result to send back (null cancels) or
- * [onOpenSettings]. Any dismissal (swipe down, back, a tap on the scrim) cancels the request.
+ * Closing animates the sheet away first, then calls [onClose] with how to close: finish with the result to send
+ * back (null cancels), or open the settings. Any dismissal (swipe down, back, a tap on the scrim) cancels the request.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RewriteSheet(
     viewModel: RewriteViewModel,
-    onFinish: (String?) -> Unit,
-    onOpenSettings: () -> Unit,
+    onClose: (RewriteEffect.Close) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // No partially expanded stop: the sheet opens at its content's full height.
@@ -51,20 +50,15 @@ fun RewriteSheet(
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val clipLabel = stringResource(R.string.process_text_label)
-    val finish by rememberUpdatedState(onFinish)
-    val openSettings by rememberUpdatedState(onOpenSettings)
+    val close by rememberUpdatedState(onClose)
 
     LaunchedEffect(viewModel, sheetState) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is RewriteEffect.Finish -> {
-                    if (effect.result != null) haptics.confirm()
+                is RewriteEffect.Close -> {
+                    if (effect is RewriteEffect.Finish && effect.result != null) haptics.confirm()
                     sheetState.hideQuietly()
-                    finish(effect.result)
-                }
-                RewriteEffect.OpenSettings -> {
-                    sheetState.hideQuietly()
-                    openSettings()
+                    close(effect)
                 }
                 is RewriteEffect.Copy -> {
                     haptics.confirm()
