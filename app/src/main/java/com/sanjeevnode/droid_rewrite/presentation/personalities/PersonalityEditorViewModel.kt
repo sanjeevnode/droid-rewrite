@@ -113,7 +113,7 @@ class PersonalityEditorViewModel(
     models: ModelRepository,
     private val refreshModelsUseCase: RefreshModelsUseCase,
     private val rewriteText: RewriteTextUseCase,
-    savedState: SavedStateHandle = SavedStateHandle(),
+    savedState: SavedStateHandle,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel(), PersonalityEditorActions {
 

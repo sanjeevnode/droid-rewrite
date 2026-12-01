@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.core.app.ApplicationProvider
 import com.sanjeevnode.droid_rewrite.R
@@ -47,6 +48,7 @@ class PersonalityEditorContentTest {
             models = models,
             refreshModelsUseCase = RefreshModelsUseCase(keys, models),
             rewriteText = RewriteTextUseCase(settings, personalities, keys, FakeRewriteRepository(), FakeHistoryRepository()),
+            savedState = SavedStateHandle(),
             newId = { "new-id" },
         )
         compose.setContent {
