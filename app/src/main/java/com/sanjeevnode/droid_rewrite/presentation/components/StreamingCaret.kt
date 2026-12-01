@@ -68,10 +68,17 @@ fun StreamingCaret(modifier: Modifier = Modifier) {
 /** Inline-content id for the caret; see [appendStreamingCaret]. */
 const val STREAMING_CARET_ID = "rewrite.streamingCaret"
 
-/** Appends the caret placeholder to an annotated string; render it with [streamingCaretInlineContent]. */
+/**
+ * Appends the caret placeholder to an annotated string; render it with [streamingCaretInlineContent].
+ * Compose needs a non-empty stand-in character for the placeholder: a word joiner is invisible, silent for
+ * TalkBack, and keeps the caret on the same line as the last word.
+ */
 fun AnnotatedString.Builder.appendStreamingCaret() {
-    appendInlineContent(STREAMING_CARET_ID, alternateText = "")
+    appendInlineContent(STREAMING_CARET_ID, alternateText = CARET_STAND_IN)
 }
+
+/** U+2060 WORD JOINER. */
+private const val CARET_STAND_IN = "\u2060"
 
 /** Inline content that draws [StreamingCaret] wherever [appendStreamingCaret] placed it. */
 @Composable
