@@ -1,6 +1,8 @@
 package com.sanjeevnode.droid_rewrite.presentation.components
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -39,8 +41,15 @@ class ComponentLogicTest {
 
     @Test
     fun segmentsHaveSquareOuterAndTighterInnerCorners() {
-        assertEquals(segmentShape(0, 1).topStart, segmentShape(0, 1).topEnd)
-        assertEquals(segmentShape(0, 3).bottomEnd, segmentShape(1, 3).topStart)
-        assertEquals(segmentShape(0, 3).topStart, segmentShape(2, 3).topEnd)
+        val outer = CornerSize(4.dp)
+        val inner = CornerSize(2.dp)
+        val lone = segmentShape(0, 1)
+        assertEquals(listOf(outer, outer, outer, outer), listOf(lone.topStart, lone.topEnd, lone.bottomEnd, lone.bottomStart))
+        val first = segmentShape(0, 3)
+        assertEquals(listOf(outer, inner, inner, outer), listOf(first.topStart, first.topEnd, first.bottomEnd, first.bottomStart))
+        val middle = segmentShape(1, 3)
+        assertEquals(listOf(inner, inner, inner, inner), listOf(middle.topStart, middle.topEnd, middle.bottomEnd, middle.bottomStart))
+        val last = segmentShape(2, 3)
+        assertEquals(listOf(inner, outer, outer, inner), listOf(last.topStart, last.topEnd, last.bottomEnd, last.bottomStart))
     }
 }
