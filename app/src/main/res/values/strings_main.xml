@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the app shell: MainActivity and navigation (presentation/main, presentation/navigation). -->
+<resources>
+    <!-- Bottom navigation -->
+    <string name="main_tab_home">Home</string>
+    <string name="main_tab_personalities">Personalities</string>
+    <string name="main_tab_settings">Settings</string>
+
+    <!-- Shown once after the encrypted stores had to be reset (the Keystore key was lost). -->
+    <string name="main_storage_reset">Your saved data was reset because this device\'s encryption key changed. Add your API keys again.</string>
+</resources>
