@@ -36,6 +36,7 @@ import com.sanjeevnode.droid_rewrite.presentation.home.HomeEffect
 import com.sanjeevnode.droid_rewrite.presentation.home.HomeViewModel
 import com.sanjeevnode.droid_rewrite.presentation.main.MainDispatcherRule
 import com.sanjeevnode.droid_rewrite.presentation.main.MainUiState
+import com.sanjeevnode.droid_rewrite.presentation.main.StorageProblem
 import com.sanjeevnode.droid_rewrite.presentation.main.StorageResetState
 import com.sanjeevnode.droid_rewrite.presentation.main.MainViewModel
 import com.sanjeevnode.droid_rewrite.presentation.onboarding.OnboardingUiState
@@ -159,7 +160,7 @@ class UnavailableStorageTest {
 
         assertEquals(StorageStatus.UNAVAILABLE, c.storageStatus.value)
         assertEquals(LocalStore.entries.toSet() - LocalStore.MODEL_QUIRKS, availability.unavailable.value)
-        assertEquals(MainUiState.StorageUnavailable(reset = StorageResetState.Idle, app = null), main.uiState.value)
+        assertEquals(MainUiState.StorageUnavailable(StorageProblem.KeyStore, reset = StorageResetState.Idle, app = null), main.uiState.value)
         assertTrue(home.uiState.value.loading)
         assertTrue(personalities.uiState.value.loading)
         assertTrue(editor.uiState.value.loading)

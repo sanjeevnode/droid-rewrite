@@ -83,7 +83,7 @@ private fun StorageNotice(notice: MainUiState.StorageUnavailable, onReset: () ->
     LaunchedEffect(Unit) { focusManager.clearFocus(force = true) }
     val activity = LocalActivity.current
     BackHandler { activity?.moveTaskToBack(true) }
-    StorageUnavailableScreen(reset = notice.reset, onReset = onReset, modifier = Modifier.takeEveryTouch())
+    StorageUnavailableScreen(problem = notice.problem, reset = notice.reset, onReset = onReset, modifier = Modifier.takeEveryTouch())
 }
 
 /**

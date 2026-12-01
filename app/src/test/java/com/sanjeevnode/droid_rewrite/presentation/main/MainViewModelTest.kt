@@ -7,11 +7,16 @@ import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
 import com.sanjeevnode.droid_rewrite.domain.model.ThemeMode
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.presentation.navigation.MainIntentExtras
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -19,6 +24,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 import java.security.KeyStoreException
 
 class MainViewModelTest {
@@ -29,13 +35,28 @@ class MainViewModelTest {
     private val resetter = FakeStorageResetter()
     private var acknowledged = 0
 
+    private val viewModels = mutableListOf<MainViewModel>()
+
     private fun viewModel(settings: SettingsRepository = FakeSettingsRepository()) = MainViewModel(
         settingsRepository = settings,
         storageStatus = storageStatus,
         storageResetter = resetter,
         storageReset = storageReset,
         acknowledgeStorageReset = { acknowledged++ },
-    )
+    ).also { viewModels += it }
+
+    /**
+     * [runTest] that ends the ViewModels the test made before it returns. A settings read that keeps failing is
+     * tried again for as long as its ViewModel lives, on the scheduler runTest shares with Dispatchers.Main, and
+     * runTest's clean-up runs that scheduler until it is idle.
+     */
+    private fun runViewModelTest(body: suspend TestScope.() -> Unit) = runTest {
+        try {
+            body()
+        } finally {
+            viewModels.forEach { it.viewModelScope.cancel() }
+        }
+    }
 
     /** Settings that never load, as while the store waits for the Keystore. */
     private val pendingSettings = object : SettingsRepository {
@@ -43,14 +64,31 @@ class MainViewModelTest {
         override suspend fun update(transform: (AppSettings) -> AppSettings) = Unit
     }
 
-    private fun unavailable(app: MainUiState.Ready? = null, reset: StorageResetState = StorageResetState.Idle) =
-        MainUiState.StorageUnavailable(reset = reset, app = app)
+    private fun unavailable(
+        app: MainUiState.Ready? = null,
+        reset: StorageResetState = StorageResetState.Idle,
+        problem: StorageProblem = StorageProblem.KeyStore,
+    ) = MainUiState.StorageUnavailable(problem = problem, reset = reset, app = app)
+
+    /** Settings whose first [failures] reads fail for a reason that is not the key store's, such as a disk error. */
+    private class FailingSettings(private var failures: Int, private val value: AppSettings) : SettingsRepository {
+        var reads = 0
+            private set
+
+        override val settings: Flow<AppSettings> = flow {
+            reads++
+            if (failures-- > 0) throw IOException("disk error")
+            emit(value)
+        }
+
+        override suspend fun update(transform: (AppSettings) -> AppSettings) = Unit
+    }
 
     /** The app as default settings describe it: a first run, in the system's theme. */
     private val firstRun = MainUiState.Ready(ThemeMode.SYSTEM, matchWallpaperColors = false, onboardingCompleted = false)
 
     @Test
-    fun isLoadingUntilSettingsArrive() = runTest {
+    fun isLoadingUntilSettingsArrive() = runViewModelTest {
         val pending = object : SettingsRepository {
             val source = MutableSharedFlow<AppSettings>()
             override val settings: Flow<AppSettings> = source
@@ -67,7 +105,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun followsThemeSettings() = runTest {
+    fun followsThemeSettings() = runViewModelTest {
         val settings = FakeSettingsRepository()
         val vm = viewModel(settings)
         settings.update { it.copy(themeMode = ThemeMode.LIGHT, matchWallpaperColors = true) }
@@ -75,18 +113,62 @@ class MainViewModelTest {
     }
 
     @Test
-    fun aFailingStoreShowsTheNoticeInsteadOfDefaults() = runTest {
+    fun aFailingStoreShowsTheNoticeInsteadOfDefaults() = runViewModelTest {
         val broken = object : SettingsRepository {
             override val settings: Flow<AppSettings> = flow { error("unreadable") }
             override suspend fun update(transform: (AppSettings) -> AppSettings) = Unit
         }
         val vm = viewModel(broken)
         // Defaults would send a set-up user back to onboarding.
+        assertEquals(unavailable(problem = StorageProblem.ReadFailed), vm.uiState.value)
+    }
+
+    @Test
+    fun aSettingsReadThatFailsForAnotherReasonSaysSoAndIsTriedAgain() = runViewModelTest {
+        val settings = FailingSettings(failures = 2, AppSettings(themeMode = ThemeMode.DARK, onboardingCompleted = true))
+        val vm = viewModel(settings)
+
+        // Not the key store: the notice must not blame it, and the read is tried again after a while.
+        assertEquals(unavailable(problem = StorageProblem.ReadFailed), vm.uiState.value)
+        advanceTimeBy(1_001)
+        assertEquals(2, settings.reads)
+        assertEquals(unavailable(problem = StorageProblem.ReadFailed), vm.uiState.value)
+        advanceTimeBy(2_001)
+
+        assertEquals(3, settings.reads)
+        assertEquals(MainUiState.Ready(ThemeMode.DARK, matchWallpaperColors = false, onboardingCompleted = true), vm.uiState.value)
+    }
+
+    @Test
+    fun aReadThatFailsAfterTheSettingsLoadedKeepsTheAppUnderTheNotice() = runViewModelTest {
+        val saved = AppSettings(themeMode = ThemeMode.DARK, onboardingCompleted = true)
+        var reads = 0
+        val settings = object : SettingsRepository {
+            override val settings: Flow<AppSettings> = flow {
+                emit(saved)
+                if (++reads == 1) throw IOException("disk error")
+                awaitCancellation()
+            }
+
+            override suspend fun update(transform: (AppSettings) -> AppSettings) = Unit
+        }
+        val app = MainUiState.Ready(ThemeMode.DARK, matchWallpaperColors = false, onboardingCompleted = true)
+        val vm = viewModel(settings)
+
+        assertEquals(unavailable(app, problem = StorageProblem.ReadFailed), vm.uiState.value)
+        advanceTimeBy(1_001)
+        assertEquals(app, vm.uiState.value)
+    }
+
+    @Test
+    fun theKeyStoreIsNamedWhenItIsTheProblemToo() = runViewModelTest {
+        storageStatus.value = StorageStatus.UNAVAILABLE
+        val vm = viewModel(FailingSettings(failures = Int.MAX_VALUE, AppSettings()))
         assertEquals(unavailable(), vm.uiState.value)
     }
 
     @Test
-    fun unavailableStorageShowsTheNoticeBeforeSettingsLoad() = runTest {
+    fun unavailableStorageShowsTheNoticeBeforeSettingsLoad() = runViewModelTest {
         val vm = viewModel(pendingSettings)
         assertFalse(vm.isReady)
 
@@ -97,7 +179,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun theNoticeKeepsTheUsersThemeAndGoesWhenStorageRecovers() = runTest {
+    fun theNoticeKeepsTheUsersThemeAndGoesWhenStorageRecovers() = runViewModelTest {
         val settings = FakeSettingsRepository(AppSettings(themeMode = ThemeMode.DARK, onboardingCompleted = true))
         val vm = viewModel(settings)
 
@@ -112,7 +194,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun resetDeletesTheDataAndThenAsksForARestart() = runTest {
+    fun resetDeletesTheDataAndThenAsksForARestart() = runViewModelTest {
         storageStatus.value = StorageStatus.UNAVAILABLE
         val vm = viewModel(pendingSettings)
 
@@ -123,7 +205,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun theNoticeStaysWhileAResetRunsEvenIfStorageRecovers() = runTest {
+    fun theNoticeStaysWhileAResetRunsEvenIfStorageRecovers() = runViewModelTest {
         storageStatus.value = StorageStatus.UNAVAILABLE
         val gate = CompletableDeferred<Unit>().also { resetter.gate = it }
         val vm = viewModel()
@@ -140,7 +222,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun aFailedResetSaysSoAndCanBeTriedAgain() = runTest {
+    fun aFailedResetSaysSoAndCanBeTriedAgain() = runViewModelTest {
         storageStatus.value = StorageStatus.UNAVAILABLE
         resetter.failure = KeyStoreException("Keystore is not answering")
         val vm = viewModel(pendingSettings)

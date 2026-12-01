@@ -48,13 +48,18 @@ internal object StorageUnavailableTags {
 }
 
 /**
- * The full screen shown over the app while saved data cannot be opened: what happened, that nothing was deleted,
- * and "Reset app data" as the last resort. The reset asks first; [onReset] runs once the user confirms.
+ * The full screen shown over the app while saved data cannot be opened: what happened ([problem]), that nothing was
+ * deleted, and "Reset app data" as the last resort. The reset asks first; [onReset] runs once the user confirms.
  */
 @Composable
-internal fun StorageUnavailableScreen(reset: StorageResetState, onReset: () -> Unit, modifier: Modifier = Modifier) {
+internal fun StorageUnavailableScreen(
+    problem: StorageProblem,
+    reset: StorageResetState,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var confirming by rememberSaveable { mutableStateOf(false) }
-    StorageUnavailableContent(reset = reset, onResetClick = { confirming = true }, modifier = modifier)
+    StorageUnavailableContent(problem = problem, reset = reset, onResetClick = { confirming = true }, modifier = modifier)
     if (confirming) {
         ConfirmDialog(
             title = stringResource(R.string.main_storage_reset_confirm_title),
@@ -67,12 +72,17 @@ internal fun StorageUnavailableScreen(reset: StorageResetState, onReset: () -> U
 }
 
 /**
- * The notice itself, without the confirmation: an [ErrorPanel] and the Danger "Reset app data" button, centred on
- * the surface and scrolling at large font sizes. While the reset runs the button says so and is disabled; a failed
- * reset adds a line under it.
+ * The notice itself, without the confirmation: an [ErrorPanel] that names the key store only when it is the
+ * [problem], and the Danger "Reset app data" button, centred on the surface and scrolling at large font sizes.
+ * While the reset runs the button says so and is disabled; a failed reset adds a line under it.
  */
 @Composable
-internal fun StorageUnavailableContent(reset: StorageResetState, onResetClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun StorageUnavailableContent(
+    problem: StorageProblem,
+    reset: StorageResetState,
+    onResetClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val busy = reset == StorageResetState.Resetting || reset == StorageResetState.Done
     BoxWithConstraints(
         modifier = modifier
@@ -97,7 +107,12 @@ internal fun StorageUnavailableContent(reset: StorageResetState, onResetClick: (
             ) {
                 ErrorPanel(
                     title = stringResource(R.string.main_storage_unavailable_title),
-                    message = stringResource(R.string.main_storage_unavailable_body),
+                    message = stringResource(
+                        when (problem) {
+                            StorageProblem.KeyStore -> R.string.main_storage_unavailable_body
+                            StorageProblem.ReadFailed -> R.string.main_storage_read_failed_body
+                        },
+                    ),
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     RewriteButton(
@@ -139,23 +154,35 @@ private fun ResetFailedNote() {
 @Preview(name = "Storage unavailable, light", showBackground = true, widthDp = 360, heightDp = 640)
 @Composable
 private fun StorageUnavailableLightPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
-    StorageUnavailableContent(reset = StorageResetState.Idle, onResetClick = {})
+    StorageUnavailableContent(problem = StorageProblem.KeyStore, reset = StorageResetState.Idle, onResetClick = {})
 }
 
 @Preview(name = "Storage unavailable, dark", showBackground = true, widthDp = 360, heightDp = 640)
 @Composable
 private fun StorageUnavailableDarkPreview() = RewriteTheme(themeMode = ThemeMode.DARK) {
-    StorageUnavailableContent(reset = StorageResetState.Idle, onResetClick = {})
+    StorageUnavailableContent(problem = StorageProblem.KeyStore, reset = StorageResetState.Idle, onResetClick = {})
+}
+
+@Preview(name = "Settings unreadable, light", showBackground = true, widthDp = 360, heightDp = 640)
+@Composable
+private fun ReadFailedLightPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
+    StorageUnavailableContent(problem = StorageProblem.ReadFailed, reset = StorageResetState.Idle, onResetClick = {})
+}
+
+@Preview(name = "Settings unreadable, dark", showBackground = true, widthDp = 360, heightDp = 640)
+@Composable
+private fun ReadFailedDarkPreview() = RewriteTheme(themeMode = ThemeMode.DARK) {
+    StorageUnavailableContent(problem = StorageProblem.ReadFailed, reset = StorageResetState.Idle, onResetClick = {})
 }
 
 @Preview(name = "Reset failed, dark", showBackground = true, widthDp = 360, heightDp = 640)
 @Composable
 private fun ResetFailedDarkPreview() = RewriteTheme(themeMode = ThemeMode.DARK) {
-    StorageUnavailableContent(reset = StorageResetState.Failed, onResetClick = {})
+    StorageUnavailableContent(problem = StorageProblem.KeyStore, reset = StorageResetState.Failed, onResetClick = {})
 }
 
 @Preview(name = "Storage unavailable, 200% text", showBackground = true, widthDp = 360, heightDp = 1200, fontScale = 2f)
 @Composable
 private fun StorageUnavailableLargeTextPreview() = RewriteTheme(themeMode = ThemeMode.LIGHT) {
-    StorageUnavailableContent(reset = StorageResetState.Resetting, onResetClick = {})
+    StorageUnavailableContent(problem = StorageProblem.KeyStore, reset = StorageResetState.Resetting, onResetClick = {})
 }
