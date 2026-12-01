@@ -262,6 +262,16 @@ class RewriteTextUseCaseTest {
     }
 
     @Test
+    fun streamingNeverShowsTheClosingFence() = runTest {
+        rewrite.deltas = listOf("```text\n", "Hello.", "\n``", "`\n")
+
+        val emissions = useCase("text").toList()
+
+        assertEquals(listOf("Hello."), emissions.filterIsInstance<RewriteProgress.Streaming>().map { it.text })
+        assertEquals(RewriteProgress.Completed("Hello."), emissions.last())
+    }
+
+    @Test
     fun blankResultIsEmptyResponse() = runTest {
         rewrite.deltas = listOf(" ", "\n")
 

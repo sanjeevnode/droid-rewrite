@@ -150,5 +150,31 @@ class OutputCleanerTest {
     }
 
     @Test
+    fun previewHidesClosingFenceFollowedByWhitespace() {
+        assertEquals("Hello.", OutputCleaner.streamingPreview("```text\nHello.\n```\n"))
+        assertEquals("Hello.", OutputCleaner.streamingPreview("```text\r\nHello.\r\n```\r\n\r\n"))
+        assertEquals("Hello.", OutputCleaner.streamingPreview("```text\nHello.\n```  "))
+    }
+
+    @Test
+    fun previewHidesClosingFenceOnTheLastTextLine() {
+        assertEquals("Hello.", OutputCleaner.streamingPreview("```text\nHello.```"))
+        assertEquals("Run `ls`", OutputCleaner.streamingPreview("```text\nRun `ls`"))
+    }
+
+    @Test
+    fun previewDropsBlankLinesAfterFenceLine() {
+        assertEquals("", OutputCleaner.streamingPreview("```text\n\n"))
+        assertEquals("Hello", OutputCleaner.streamingPreview("```text\n\n  Hello"))
+    }
+
+    @Test
+    fun previewOfFencedOutputMatchesCleanedResult() {
+        listOf("```text\nHello there.\n```", "```\nHello there.```", "```md\r\n\r\nHello there.\r\n```\r\n").forEach { raw ->
+            assertEquals(raw, OutputCleaner.clean(raw), OutputCleaner.streamingPreview(raw))
+        }
+    }
+
+    @Test
     fun previewKeepsBackticksInPlainText() = assertEquals("Run `ls`", OutputCleaner.streamingPreview("Run `ls`"))
 }

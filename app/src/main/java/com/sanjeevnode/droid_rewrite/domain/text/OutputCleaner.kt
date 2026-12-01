@@ -24,8 +24,11 @@ object OutputCleaner {
     /** A leading ```` ```lang ```` line, including its line break. */
     private val leadingFenceLine = Regex("""\A```[^`\r\n]*\r?\n""")
 
-    /** A last line that is only the start of a closing fence. */
-    private val trailingPartialFence = Regex("""\r?\n[ \t]*`{1,3}[ \t]*\z""")
+    /**
+     * The (start of a) closing fence at the end of the text so far, with any whitespace after it: one to three
+     * backticks on their own line, or a full ```` ``` ```` right after the text (which [clean] also accepts).
+     */
+    private val trailingPartialFence = Regex("""(?:\r?\n[ \t]*`{1,3}|```)\s*\z""")
 
     private val quotePairs = listOf('"' to '"', '\'' to '\'', '“' to '”', '‘' to '’')
 
@@ -37,14 +40,14 @@ object OutputCleaner {
 
     /**
      * A light version of [clean] for text that is still streaming: drops leading whitespace and hides a
-     * leading ```` ```lang ```` line (and the start of its closing fence) so the user never sees the fence.
+     * leading ```` ```lang ```` line (and its closing fence as it arrives) so the user never sees the fence.
      */
     fun streamingPreview(rawSoFar: String): String {
         val text = rawSoFar.trimStart()
         if (FENCE.startsWith(text)) return ""
         if (!text.startsWith(FENCE)) return text
         val fenceLine = leadingFenceLine.find(text) ?: return ""
-        return text.substring(fenceLine.range.last + 1).replace(trailingPartialFence, "")
+        return text.substring(fenceLine.range.last + 1).trimStart().replace(trailingPartialFence, "")
     }
 
     private fun unfence(text: String): String {
