@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
 import com.sanjeevnode.droid_rewrite.presentation.settings.Failure
@@ -35,6 +37,8 @@ class OnboardingViewModel(
     private val testApiKey: TestApiKeyUseCase,
     models: ModelRepository,
     private val refreshModelsUseCase: RefreshModelsUseCase,
+    apiKeys: ApiKeyRepository,
+    observeActiveSetup: ObserveActiveSetupUseCase,
     sampleText: String,
 ) : ViewModel() {
 
@@ -56,8 +60,11 @@ class OnboardingViewModel(
         }
         val cachedModels = combine(Provider.entries.map { provider -> models.cachedModels(provider).map { provider to it } }) { it.toMap() }
         viewModelScope.launch {
-            combine(settings.settings, cachedModels) { current, cached -> current.selectedModels to cached }
-                .collect { (selected, cached) -> mutableState.update { it.copy(selectedModels = selected, modelsByProvider = cached) } }
+            combine(settings.settings, cachedModels, apiKeys.configuredProviders, observeActiveSetup()) { current, cached, keys, setup ->
+                { state: OnboardingUiState ->
+                    state.copy(selectedModels = current.selectedModels, modelsByProvider = cached, savedKeys = keys, setup = setup)
+                }
+            }.collect { change -> mutableState.update(change) }
         }
     }
 
@@ -127,6 +134,11 @@ class OnboardingViewModel(
                 )
             }
         }
+    }
+
+    /** Selects the provider the "Try it" rewrite needs a key or a model for. */
+    fun fixSetup() {
+        mutableState.value.tryItBlocker?.let { selectProvider(it.provider) }
     }
 
     /** The "Try it" field changed. When the change looks like Rewrite replaced the selection, the success page shows. */

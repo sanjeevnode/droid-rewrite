@@ -1,6 +1,9 @@
 package com.sanjeevnode.droid_rewrite.presentation.onboarding
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -15,8 +18,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
@@ -45,6 +50,8 @@ class OnboardingScreenTest {
             testApiKey = TestApiKeyUseCase(keys, models),
             models = models,
             refreshModelsUseCase = RefreshModelsUseCase(keys, models),
+            apiKeys = keys,
+            observeActiveSetup = ObserveActiveSetupUseCase(settings, FakePersonalityRepository(), keys, models),
             sampleText = SAMPLE,
         )
         compose.setContent {
@@ -178,6 +185,57 @@ class OnboardingScreenTest {
 
         assertEquals(1, finished)
         assertTrue(settings.current.onboardingCompleted)
+    }
+
+    @Test
+    fun tryItSaysAKeyIsMissingAndGoesBackToTheProviderStep() {
+        showOnboarding()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Try it now").assertIsDisplayed()
+
+        compose.onNodeWithText("Rewrite needs a Gemini key first.").assertIsDisplayed()
+        compose.onNodeWithText("Add key").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Choose your AI").assertIsDisplayed()
+        compose.onNodeWithText("Gemini").assertIsSelected()
+    }
+
+    @Test
+    fun aSettingsRequestDuringOnboardingShowsTheProviderStepAndEnds() {
+        val viewModel = OnboardingViewModel(
+            settings = settings,
+            testApiKey = TestApiKeyUseCase(keys, models),
+            models = models,
+            refreshModelsUseCase = RefreshModelsUseCase(keys, models),
+            apiKeys = keys,
+            observeActiveSetup = ObserveActiveSetupUseCase(settings, FakePersonalityRepository(), keys, models),
+            sampleText = SAMPLE,
+        )
+        var requested by mutableStateOf(false)
+        var handled = 0
+        compose.setContent {
+            RewriteTheme {
+                OnboardingScreen(
+                    viewModel = viewModel,
+                    onFinished = { finished++ },
+                    setupRequested = requested,
+                    onSetupRequestHandled = {
+                        handled++
+                        requested = false
+                    },
+                )
+            }
+        }
+        compose.onNodeWithText("Rewrite text anywhere").assertIsDisplayed()
+
+        requested = true
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Choose your AI").assertIsDisplayed()
+        assertEquals(1, handled)
+        assertEquals(0, finished)
     }
 
     private companion object {

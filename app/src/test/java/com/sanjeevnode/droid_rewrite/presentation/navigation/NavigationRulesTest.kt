@@ -46,6 +46,14 @@ class NavigationRulesTest {
     }
 
     @Test
+    fun duringOnboardingItsProviderStepAnswersASettingsRequest() {
+        assertTrue(NavigationRules.answersSettingsInOnboarding(pending = true, currentRoute = Routes.ONBOARDING))
+        assertFalse(NavigationRules.answersSettingsInOnboarding(pending = false, currentRoute = Routes.ONBOARDING))
+        assertFalse(NavigationRules.answersSettingsInOnboarding(pending = true, currentRoute = Routes.HOME))
+        assertFalse(NavigationRules.answersSettingsInOnboarding(pending = true, currentRoute = null))
+    }
+
+    @Test
     fun editorArgumentNewMeansANewPersonality() {
         assertNull(NavigationRules.editorPersonalityId(Routes.NEW_PERSONALITY))
         assertNull(NavigationRules.editorPersonalityId(null))

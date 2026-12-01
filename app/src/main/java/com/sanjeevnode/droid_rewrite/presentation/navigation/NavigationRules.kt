@@ -15,11 +15,19 @@ object NavigationRules {
     fun opensSettings(extra: String?): Boolean = extra == MainIntentExtras.OPEN_SETTINGS
 
     /**
-     * A pending "open settings" request is carried out once navigation has a destination that is not onboarding:
-     * a user who has not finished onboarding sees it first and lands on Settings when it ends.
+     * A pending "open settings" request opens the Settings tab once navigation has a destination that is not
+     * onboarding. During onboarding, [answersSettingsInOnboarding] takes the request instead.
      */
     fun shouldOpenSettings(pending: Boolean, currentRoute: String?): Boolean =
         pending && currentRoute != null && currentRoute != Routes.ONBOARDING
+
+    /**
+     * True when a pending "open settings" request arrives while onboarding shows (the rewrite sheet's "Open
+     * settings" after a "Try it" without a key or model). Onboarding's own provider step sets the key and the
+     * model, so it answers the request: the user fixes the setup without losing their place, and the request ends.
+     */
+    fun answersSettingsInOnboarding(pending: Boolean, currentRoute: String?): Boolean =
+        pending && currentRoute == Routes.ONBOARDING
 
     /** The personality id carried by the editor route's [argument]; [Routes.NEW_PERSONALITY] (or nothing) means a new one. */
     fun editorPersonalityId(argument: String?): String? = argument?.takeUnless { it.isBlank() || it == Routes.NEW_PERSONALITY }

@@ -1,6 +1,7 @@
 package com.sanjeevnode.droid_rewrite.presentation.rewrite
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -92,10 +93,7 @@ class RewriteActivity : ComponentActivity() {
 
     /** Opens the app on its Settings tab, in the app's own task, and closes the sheet. */
     private fun openSettings() {
-        val intent = Intent(this, MainActivity::class.java)
-            .putExtra(MainIntentExtras.OPEN, MainIntentExtras.OPEN_SETTINGS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        startActivity(intent)
+        startActivity(openSettingsIntent(this))
         finishWith(null)
     }
 
@@ -116,4 +114,16 @@ class RewriteActivity : ComponentActivity() {
     // The only way to skip the transition before Android 14; replaced there by overrideActivityTransition.
     @Suppress("DEPRECATION")
     private fun overridePendingTransitionCompat() = overridePendingTransition(0, 0)
+
+    companion object {
+        /**
+         * Opens the app on its Settings tab. NEW_TASK finds the app's own task (or starts one when the app is not
+         * running); CLEAR_TOP with SINGLE_TOP hands the request to the MainActivity already there through
+         * onNewIntent, so whatever the user had open (an unsaved personality edit, onboarding halfway through)
+         * is kept. Clearing the task instead would throw all of that away.
+         */
+        internal fun openSettingsIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
+            .putExtra(MainIntentExtras.OPEN, MainIntentExtras.OPEN_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
 }

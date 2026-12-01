@@ -16,11 +16,14 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.presentation.main.MainActivity
+import com.sanjeevnode.droid_rewrite.presentation.navigation.MainIntentExtras
 import com.sanjeevnode.droid_rewrite.testing.TestRewriteApplication
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +79,20 @@ class RewriteActivityTest {
             scenario.onActivity { finishing = it.isFinishing }
             finishing
         }
+    }
+
+    @Test
+    fun openSettingsBringsTheAppsTaskForwardWithoutClearingIt() {
+        val intent = RewriteActivity.openSettingsIntent(context)
+
+        assertEquals(MainActivity::class.java.name, intent.component?.className)
+        assertEquals(MainIntentExtras.OPEN_SETTINGS, intent.getStringExtra(MainIntentExtras.OPEN))
+        val flags = intent.flags
+        assertTrue(flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        // The MainActivity already running gets the request in onNewIntent, keeping onboarding or an unsaved edit.
+        assertTrue(flags and Intent.FLAG_ACTIVITY_CLEAR_TOP != 0)
+        assertTrue(flags and Intent.FLAG_ACTIVITY_SINGLE_TOP != 0)
+        assertEquals(0, flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 
     @Test

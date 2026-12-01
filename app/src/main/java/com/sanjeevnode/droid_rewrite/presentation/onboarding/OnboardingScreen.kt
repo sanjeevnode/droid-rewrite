@@ -56,9 +56,18 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import kotlinx.coroutines.launch
 
-/** First-run onboarding: welcome, provider and key, try it, success. [onFinished] runs once it is marked completed. */
+/**
+ * First-run onboarding: welcome, provider and key, try it, success. [onFinished] runs once it is marked completed.
+ * [setupRequested] asks onboarding to show its provider step (the rewrite sheet's "Open settings" during onboarding);
+ * [onSetupRequestHandled] acknowledges it.
+ */
 @Composable
-fun OnboardingScreen(onFinished: () -> Unit, modifier: Modifier = Modifier) {
+fun OnboardingScreen(
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+    setupRequested: Boolean = false,
+    onSetupRequestHandled: () -> Unit = {},
+) {
     val sample = stringResource(R.string.onboarding_try_sample)
     val viewModel = rewriteViewModel { container ->
         OnboardingViewModel(
@@ -66,15 +75,29 @@ fun OnboardingScreen(onFinished: () -> Unit, modifier: Modifier = Modifier) {
             testApiKey = container.testApiKey,
             models = container.modelRepository,
             refreshModelsUseCase = container.refreshModels,
+            apiKeys = container.apiKeyRepository,
+            observeActiveSetup = container.observeActiveSetup,
             sampleText = sample,
         )
     }
-    OnboardingScreen(viewModel = viewModel, onFinished = onFinished, modifier = modifier)
+    OnboardingScreen(
+        viewModel = viewModel,
+        onFinished = onFinished,
+        modifier = modifier,
+        setupRequested = setupRequested,
+        onSetupRequestHandled = onSetupRequestHandled,
+    )
 }
 
 /** Onboarding bound to [viewModel]: reads the clipboard, opens links, plays haptics and calls [onFinished]. */
 @Composable
-internal fun OnboardingScreen(viewModel: OnboardingViewModel, onFinished: () -> Unit, modifier: Modifier = Modifier) {
+internal fun OnboardingScreen(
+    viewModel: OnboardingViewModel,
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+    setupRequested: Boolean = false,
+    onSetupRequestHandled: () -> Unit = {},
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -100,16 +123,24 @@ internal fun OnboardingScreen(viewModel: OnboardingViewModel, onFinished: () -> 
                 context.openUrl(url)
             }
             override fun onTryItTextChange(text: String) = viewModel.onTryItTextChange(text)
+            override fun fixSetup() = viewModel.fixSetup()
             override fun finish() = viewModel.finish()
         }
     }
-    OnboardingContent(state = state, actions = actions, modifier = modifier)
+    OnboardingContent(
+        state = state,
+        actions = actions,
+        modifier = modifier,
+        setupRequested = setupRequested,
+        onSetupRequestHandled = onSetupRequestHandled,
+    )
 }
 
 /**
  * The stateless onboarding: Skip at the top of every step, a pager of three steps, and the page indicator with
  * Next / Done (or Start on the success page) at the bottom, in the thumb zone. It draws edge to edge and pads
- * itself for the system bars and the keyboard.
+ * itself for the system bars and the keyboard. While [setupRequested] is true it moves to the provider step with
+ * the provider that needs fixing, then calls [onSetupRequestHandled].
  */
 @Composable
 fun OnboardingContent(
@@ -117,6 +148,8 @@ fun OnboardingContent(
     actions: OnboardingActions,
     modifier: Modifier = Modifier,
     initialPage: Int = 0,
+    setupRequested: Boolean = false,
+    onSetupRequestHandled: () -> Unit = {},
 ) {
     val pagerState = rememberPagerState(initialPage = initialPage) { STEP_COUNT }
     val scope = rememberCoroutineScope()
@@ -124,6 +157,18 @@ fun OnboardingContent(
     val effects = effectsSpec<Float>()
     val goTo: (Int) -> Unit = { page ->
         scope.launch { if (reducedMotion) pagerState.scrollToPage(page) else pagerState.animateScrollToPage(page) }
+    }
+    val fixSetup: () -> Unit = {
+        actions.fixSetup()
+        goTo(STEP_PROVIDER)
+    }
+    val currentFixSetup by rememberUpdatedState(fixSetup)
+    val currentOnSetupRequestHandled by rememberUpdatedState(onSetupRequestHandled)
+    LaunchedEffect(setupRequested) {
+        if (setupRequested) {
+            currentFixSetup()
+            currentOnSetupRequestHandled()
+        }
     }
     // Back steps through the pages. Once Rewrite worked, back leaves like Start: onboarding is done.
     BackHandler(enabled = !state.succeeded && pagerState.currentPage > 0) { goTo(pagerState.currentPage - 1) }
@@ -145,7 +190,7 @@ fun OnboardingContent(
             if (succeeded) {
                 SuccessPage(rewrittenText = state.tryItText)
             } else {
-                Steps(state, actions, pagerState)
+                Steps(state, actions, pagerState, fixSetup)
             }
         }
         BottomBar(state, pagerState, actions, goTo)
@@ -153,7 +198,7 @@ fun OnboardingContent(
 }
 
 @Composable
-private fun Steps(state: OnboardingUiState, actions: OnboardingActions, pagerState: PagerState) {
+private fun Steps(state: OnboardingUiState, actions: OnboardingActions, pagerState: PagerState, fixSetup: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -177,7 +222,7 @@ private fun Steps(state: OnboardingUiState, actions: OnboardingActions, pagerSta
             when (page) {
                 STEP_WELCOME -> WelcomeStep()
                 STEP_PROVIDER -> ProviderStep(state, actions)
-                else -> TryItStep(state, actions)
+                else -> TryItStep(state, actions, onFixSetup = fixSetup)
             }
         }
     }

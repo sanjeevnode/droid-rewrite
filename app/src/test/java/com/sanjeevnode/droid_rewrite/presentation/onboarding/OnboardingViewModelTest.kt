@@ -2,10 +2,12 @@ package com.sanjeevnode.droid_rewrite.presentation.onboarding
 
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
 import com.sanjeevnode.droid_rewrite.presentation.settings.Failure
@@ -39,6 +41,8 @@ class OnboardingViewModelTest {
         testApiKey = TestApiKeyUseCase(keys, models),
         models = models,
         refreshModelsUseCase = RefreshModelsUseCase(keys, models),
+        apiKeys = keys,
+        observeActiveSetup = ObserveActiveSetupUseCase(settings, FakePersonalityRepository(), keys, models),
         sampleText = SAMPLE,
     )
 
@@ -129,7 +133,7 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun editingTheKeyAgainHidesTheModelList() = runTest {
+    fun editingTheKeyAgainKeepsTheModelListOfTheSavedKey() = runTest {
         val vm = viewModel()
         vm.selectProvider(Provider.ANTHROPIC)
         vm.onKeyChange("sk-ant-key")
@@ -137,7 +141,58 @@ class OnboardingViewModelTest {
 
         vm.onKeyChange("sk-ant-other")
 
+        // The tested key stays saved until another one passes, so its models can still be picked.
+        assertTrue(vm.state.value.showModelPicker)
+        assertFalse(vm.state.value.showsSavedKey)
+    }
+
+    @Test
+    fun anUntestedKeyShowsNoModelList() = runTest {
+        val vm = viewModel()
+        vm.selectProvider(Provider.ANTHROPIC)
+
+        vm.onKeyChange("sk-ant-key")
+
         assertFalse(vm.state.value.showModelPicker)
+    }
+
+    @Test
+    fun aKeySavedEarlierShowsTheModelListWithoutANewTest() = runTest {
+        keys.setKey(Provider.ANTHROPIC, "sk-ant-saved")
+        models.setCached(Provider.ANTHROPIC, claudeModels)
+        val vm = viewModel()
+
+        vm.selectProvider(Provider.ANTHROPIC)
+
+        assertEquals(KeyTestState.Idle, vm.state.value.keyTest)
+        assertTrue(vm.state.value.showModelPicker)
+        assertTrue(vm.state.value.showsSavedKey)
+        assertEquals(claudeModels, vm.state.value.models)
+    }
+
+    @Test
+    fun tryItSaysWhatTheRewriteStillNeeds() = runTest {
+        val vm = viewModel()
+        assertEquals(TryItBlocker.NoKey(Provider.GEMINI), vm.state.value.tryItBlocker)
+
+        vm.selectProvider(Provider.ANTHROPIC)
+        vm.onKeyChange("sk-ant-key")
+        vm.testKey()
+        assertEquals(TryItBlocker.NoModel(Provider.ANTHROPIC), vm.state.value.tryItBlocker)
+
+        vm.selectModel("claude-sonnet-5-5")
+        assertNull(vm.state.value.tryItBlocker)
+    }
+
+    @Test
+    fun fixingTheSetupSelectsTheProviderTheRewriteUses() = runTest {
+        settings.update { it.copy(activeProvider = Provider.OPENAI) }
+        val vm = viewModel()
+        vm.selectProvider(Provider.ANTHROPIC)
+
+        vm.fixSetup()
+
+        assertEquals(Provider.OPENAI, vm.state.value.selectedProvider)
     }
 
     @Test

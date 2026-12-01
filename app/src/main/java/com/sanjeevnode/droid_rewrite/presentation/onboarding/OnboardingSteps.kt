@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.presentation.common.PlaygroundTextField
+import com.sanjeevnode.droid_rewrite.presentation.common.withArticle
 import com.sanjeevnode.droid_rewrite.presentation.components.ApiKeyField
 import com.sanjeevnode.droid_rewrite.presentation.components.ModelDropdown
 import com.sanjeevnode.droid_rewrite.presentation.components.ProviderSeal
@@ -161,6 +162,13 @@ internal fun ProviderStep(state: OnboardingUiState, actions: OnboardingActions) 
                     enabled = state.canTestKey,
                 )
             }
+        }
+        if (state.showsSavedKey) {
+            Text(
+                text = stringResource(R.string.onboarding_key_saved, provider.displayName),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         if (state.keyDraft.isNotBlank() && state.keyTest == KeyTestState.Idle) {
             // Only a tested key is saved; say so before the user moves on with an untested one.
@@ -285,10 +293,14 @@ private fun KeyTestMark(test: KeyTestState) {
     }
 }
 
-/** Step 3: a real text field with a wordy sample, how to rewrite it, and where else the menu item can hide. */
+/**
+ * Step 3: a real text field with a wordy sample, how to rewrite it, and where else the menu item can hide. When
+ * the rewrite would fail before it starts (no key, no model), a note says so first, with [onFixSetup] one tap away.
+ */
 @Composable
-internal fun TryItStep(state: OnboardingUiState, actions: OnboardingActions) {
+internal fun TryItStep(state: OnboardingUiState, actions: OnboardingActions, onFixSetup: () -> Unit = actions::fixSetup) {
     StepPage(title = stringResource(R.string.onboarding_try_title)) {
+        state.tryItBlocker?.let { SetupNote(it, onFixSetup) }
         PlaygroundTextField(
             text = state.tryItText,
             onTextChange = actions::onTryItTextChange,
@@ -300,6 +312,50 @@ internal fun TryItStep(state: OnboardingUiState, actions: OnboardingActions) {
             NumberedStep(2, stringResource(R.string.onboarding_try_step_tap))
         }
         TipCard()
+    }
+}
+
+/** What "Try it" still needs (a key or a model) and the button that goes back to the provider step for it. */
+@Composable
+private fun SetupNote(blocker: TryItBlocker, onFix: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val provider = blocker.provider
+    val (message, action) = when (blocker) {
+        is TryItBlocker.NoKey ->
+            withArticle(provider, R.string.onboarding_try_no_key_a, R.string.onboarding_try_no_key_an) to R.string.onboarding_try_add_key
+        is TryItBlocker.NoModel ->
+            withArticle(provider, R.string.onboarding_try_no_model_a, R.string.onboarding_try_no_model_an) to R.string.onboarding_try_choose_model
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RewriteShapes.lg)
+            .background(scheme.surfaceContainer)
+            .padding(RewriteDimens.space16),
+        verticalArrangement = Arrangement.spacedBy(RewriteDimens.space12),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space12)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_info),
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(top = RewriteDimens.space2)
+                    .size(RewriteDimens.iconSmall),
+            )
+            Text(
+                text = stringResource(message, provider.displayName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        RewriteButton(
+            text = stringResource(action),
+            onClick = onFix,
+            variant = RewriteButtonVariant.Tonal,
+            leadingIcon = if (blocker is TryItBlocker.NoKey) R.drawable.ic_key else null,
+        )
     }
 }
 

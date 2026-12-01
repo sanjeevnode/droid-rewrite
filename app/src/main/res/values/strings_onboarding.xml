@@ -23,6 +23,8 @@
     <string name="onboarding_gemini_note">Google · free tier available</string>
     <string name="onboarding_paid_note">Pay as you go</string>
     <string name="onboarding_key_label">%1$s API key</string>
+    <!-- Shown when the provider already has a saved key and the field is empty. -->
+    <string name="onboarding_key_saved">Your %1$s key is saved. Paste a new one to replace it.</string>
     <string name="onboarding_key_privacy">Your key is encrypted on this device and sent only to %1$s.</string>
     <!-- Shown once the key works. The app suggests a model; the user picks it. -->
     <string name="onboarding_model_label">%1$s model</string>
@@ -35,6 +37,13 @@
     <string name="onboarding_try_field">Practice text</string>
     <string name="onboarding_try_step_select">Long-press a word, then drag to select the sentence.</string>
     <string name="onboarding_try_step_tap">Tap Rewrite in the menu.</string>
+    <!-- Shown above the practice field when a rewrite would fail before it starts. -->
+    <string name="onboarding_try_no_key_a">Rewrite needs a %1$s key first.</string>
+    <string name="onboarding_try_no_key_an">Rewrite needs an %1$s key first.</string>
+    <string name="onboarding_try_add_key">Add key</string>
+    <string name="onboarding_try_no_model_a">Rewrite needs a %1$s model first.</string>
+    <string name="onboarding_try_no_model_an">Rewrite needs an %1$s model first.</string>
+    <string name="onboarding_try_choose_model">Choose model</string>
     <string name="onboarding_tip_title">Don\'t see Rewrite?</string>
     <string name="onboarding_tip_body">Tap ⋮ in the menu. Chrome, Gmail and some phones put extra items there.</string>
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.text.ModelSuggester
+import com.sanjeevnode.droid_rewrite.domain.usecase.ActiveSetup
 import com.sanjeevnode.droid_rewrite.presentation.settings.Failure
 import com.sanjeevnode.droid_rewrite.presentation.settings.KeyTestState
 
@@ -28,6 +29,10 @@ data class OnboardingUiState(
     val tryItText: String = "",
     /** True once Rewrite replaced text in the "Try it" field: the success page shows. */
     val succeeded: Boolean = false,
+    /** The providers that have a saved key (tested now or earlier). */
+    val savedKeys: Set<Provider> = emptySet(),
+    /** The provider, model and key the "Try it" rewrite will use; null until it is known. */
+    val setup: ActiveSetup? = null,
 ) {
     /** The key draft of [selectedProvider]. */
     val keyDraft: String get() = keyDrafts[selectedProvider].orEmpty()
@@ -37,8 +42,24 @@ data class OnboardingUiState(
 
     val canTestKey: Boolean get() = keyDraft.isNotBlank() && keyTest != KeyTestState.Testing
 
-    /** True once [selectedProvider]'s key passed its test: the user picks a model next. */
-    val showModelPicker: Boolean get() = keyTest is KeyTestState.Valid
+    /**
+     * True once [selectedProvider] has a working key, tested now or saved earlier (onboarding can be left and
+     * come back with its key saved): the user picks a model next.
+     */
+    val showModelPicker: Boolean get() = keyTest is KeyTestState.Valid || selectedProvider in savedKeys
+
+    /** True when [selectedProvider] already has a saved key and the field holds no new one. */
+    val showsSavedKey: Boolean get() = selectedProvider in savedKeys && keyDraft.isBlank()
+
+    /** What would make the "Try it" rewrite fail before it starts (no key, no model), or null when nothing would. */
+    val tryItBlocker: TryItBlocker? get() {
+        val current = setup ?: return null
+        return when {
+            !current.hasKey -> TryItBlocker.NoKey(current.provider)
+            current.model == null -> TryItBlocker.NoModel(current.provider)
+            else -> null
+        }
+    }
 
     /** The cached models of [selectedProvider]. */
     val models: List<String> get() = modelsByProvider[selectedProvider].orEmpty()
@@ -52,7 +73,21 @@ data class OnboardingUiState(
     override fun toString(): String =
         "OnboardingUiState(selectedProvider=$selectedProvider, keyDrafts=<redacted>, keyTests=$keyTests, " +
             "models=${modelsByProvider.mapValues { it.value.size }}, selectedModels=$selectedModels, " +
-            "modelsLoading=$modelsLoading, modelErrors=$modelErrors, tryItText=${tryItText.length} chars, succeeded=$succeeded)"
+            "modelsLoading=$modelsLoading, modelErrors=$modelErrors, tryItText=${tryItText.length} chars, succeeded=$succeeded, " +
+            "savedKeys=$savedKeys, tryItBlocker=$tryItBlocker)"
+}
+
+/** Why a rewrite in "Try it" would fail before it starts. "Try it" says so and offers the fix on the provider step. */
+@Immutable
+sealed interface TryItBlocker {
+    /** The provider the rewrite would use. */
+    val provider: Provider
+
+    /** [provider] has no saved key. */
+    data class NoKey(override val provider: Provider) : TryItBlocker
+
+    /** [provider] has a key, but the user has not chosen its model. */
+    data class NoModel(override val provider: Provider) : TryItBlocker
 }
 
 /** One-off outcomes: haptics and leaving onboarding. */
@@ -91,6 +126,12 @@ interface OnboardingActions {
     fun openUrl(url: String) = Unit
 
     fun onTryItTextChange(text: String) = Unit
+
+    /**
+     * Selects the provider "Try it" needs a key or a model for, so the provider step shows it. Called when the
+     * user goes back to fix the setup: from "Try it" itself, or the rewrite sheet's "Open settings".
+     */
+    fun fixSetup() = Unit
 
     /** Skip, Done and Start: marks onboarding as completed, then leaves. */
     fun finish() = Unit

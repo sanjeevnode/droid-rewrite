@@ -18,6 +18,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,8 +52,9 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
  * morph into the editor.
  *
  * [openSettingsRequested] is a pending "open the Settings tab" request (from the rewrite sheet); it is carried
- * out once onboarding is out of the way and then acknowledged with [onOpenSettingsHandled]. When
- * [storageReset] is true a snackbar explains that saved data was reset, then [onStorageResetShown] is called.
+ * out on the Settings tab, or by onboarding's provider step while onboarding shows, and then acknowledged with
+ * [onOpenSettingsHandled]. When [storageReset] is true a snackbar explains that saved data was reset, then
+ * [onStorageResetShown] is called.
  */
 @Composable
 fun AppNavHost(
@@ -69,6 +71,7 @@ fun AppNavHost(
     val showBar = NavigationRules.showsNavigationBar(currentRoute)
     val snackbarHostState = remember { SnackbarHostState() }
     val openSettingsHandled by rememberUpdatedState(onOpenSettingsHandled)
+    val pendingOpenSettings = rememberUpdatedState(openSettingsRequested)
 
     StorageResetNotice(storageReset = storageReset, hostState = snackbarHostState, onShown = onStorageResetShown)
     LaunchedEffect(openSettingsRequested, currentRoute) {
@@ -112,19 +115,29 @@ fun AppNavHost(
                     popEnterTransition = transitions.popEnter,
                     popExitTransition = transitions.popExit,
                 ) {
-                    appDestinations(navController)
+                    appDestinations(
+                        navController = navController,
+                        pendingOpenSettings = pendingOpenSettings,
+                        onOpenSettingsHandled = { openSettingsHandled() },
+                    )
                 }
             }
         }
     }
 }
 
-private fun NavGraphBuilder.appDestinations(navController: NavHostController) {
+private fun NavGraphBuilder.appDestinations(
+    navController: NavHostController,
+    pendingOpenSettings: State<Boolean>,
+    onOpenSettingsHandled: () -> Unit,
+) {
     destination(Routes.ONBOARDING) {
         OnboardingScreen(
             onFinished = dropUnlessResumed {
                 navController.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
             },
+            setupRequested = NavigationRules.answersSettingsInOnboarding(pendingOpenSettings.value, Routes.ONBOARDING),
+            onSetupRequestHandled = onOpenSettingsHandled,
         )
     }
     destination(Routes.HOME) {
