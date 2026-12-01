@@ -50,6 +50,12 @@ class OpenAiModelFilterTest {
     }
 
     @Test
+    fun dropsCompletionsOnlyInstructModels() {
+        val result = OpenAiModelFilter.filter(listOf("gpt-3.5-turbo-instruct", "gpt-3.5-turbo-instruct-0914", "gpt-3.5-turbo"))
+        assertEquals(listOf("gpt-3.5-turbo"), result)
+    }
+
+    @Test
     fun matchesWholeNamePartsOnly() {
         // "preview" and "proto" contain "pr…", but only a whole "pro" part marks a Responses-only model.
         val result = OpenAiModelFilter.filter(listOf("gpt-4.5-preview", "gpt-5-proto", "gpt-5-pro"))
