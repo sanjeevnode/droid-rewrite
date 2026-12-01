@@ -145,42 +145,61 @@ A push to the **`release/prod`** branch also does two more things:
 
 ### Create the signing keystore (once)
 
+Do this on your own computer. You need a JDK's `keytool` (Android Studio includes one) and the
+[GitHub CLI](https://cli.github.com/), signed in with `gh auth login`.
+
 ```bash
 keytool -genkeypair -v -keystore rewrite-release.jks -alias rewrite -keyalg RSA -keysize 4096 -validity 10000
 ```
 
+On Windows, if `keytool` is not found, use `"C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"` instead.
+
 keytool asks for one password. It makes a PKCS12 keystore (the default since JDK 9), which uses the same password for
 the store and the key, so it never asks for a separate key password.
 
-Keep this file and its password safe, and keep them out of the repository. You must sign every update with the same
-key.
+Keep `rewrite-release.jks` and its password safe (for example in a password manager), and keep them out of the
+repository (`.gitignore` already excludes `*.jks`). You must sign every update with the same key: if you lose it, phones
+cannot install a new version over the old one.
 
 ### Add the secrets
 
+The release job reads four repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.
+
+Upload the keystore. On Windows (PowerShell):
+
+```powershell
+gh secret set KEYSTORE_BASE64 --repo sanjeevnode/droid-rewrite --body ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\rewrite-release.jks")))
+```
+
+On macOS or Linux:
+
 ```bash
-base64 -w 0 rewrite-release.jks > rewrite-release.jks.b64
+base64 < rewrite-release.jks | tr -d '\n' | gh secret set KEYSTORE_BASE64 --repo sanjeevnode/droid-rewrite
+```
+
+Then add the password twice and the alias. `gh secret set` asks for each password; for both, enter the password you
+gave keytool.
+
+```bash
+gh secret set KEYSTORE_PASSWORD --repo sanjeevnode/droid-rewrite
 ```
 
 ```bash
-gh secret set KEYSTORE_BASE64 < rewrite-release.jks.b64
+gh secret set KEY_PASSWORD --repo sanjeevnode/droid-rewrite
 ```
 
 ```bash
-gh secret set KEYSTORE_PASSWORD
+gh secret set KEY_ALIAS --repo sanjeevnode/droid-rewrite --body rewrite
 ```
+
+Check that all four are there:
 
 ```bash
-gh secret set KEY_ALIAS --body rewrite
+gh secret list --repo sanjeevnode/droid-rewrite
 ```
 
-```bash
-gh secret set KEY_PASSWORD
-```
-
-`gh secret set` asks for the value of `KEYSTORE_PASSWORD` and of `KEY_PASSWORD`. For both, enter the password you gave
-keytool.
-
-On macOS, use `base64 -i rewrite-release.jks -o rewrite-release.jks.b64` for the first step.
+If a release run started before the secrets existed, its release job stops at "Decode the signing keystore". Add the
+secrets, then open that run in the Actions tab and choose **Re-run failed jobs**.
 
 ### Publish a release
 
