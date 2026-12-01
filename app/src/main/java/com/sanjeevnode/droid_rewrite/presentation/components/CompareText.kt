@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -18,6 +19,7 @@ import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.text.DiffKind
 import com.sanjeevnode.droid_rewrite.domain.text.DiffSegment
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiff
+import com.sanjeevnode.droid_rewrite.domain.text.WordDiffResult
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteColors
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTextStyles
@@ -25,7 +27,8 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 
 /**
  * The sheet's Compare view: the original with removed words struck through in `diffRemove`, then the
- * result with added words on a `diffAdd` highlight in `onDiffAdd`. The diff is word-level ([WordDiff]).
+ * result with added words on a `diffAdd` highlight in `onDiffAdd`. The diff is word-level ([WordDiff]),
+ * computed here; use the [WordDiffResult] overload when it is already computed (for example off the main thread).
  */
 @Composable
 fun CompareText(
@@ -33,16 +36,28 @@ fun CompareText(
     result: String,
     modifier: Modifier = Modifier,
     style: TextStyle = RewriteTextStyles.rewriteText,
+    color: Color = Color.Unspecified,
+) {
+    val diff = remember(original, result) { WordDiff.diff(original, result) }
+    CompareText(diff = diff, modifier = modifier, style = style, color = color)
+}
+
+/** The Compare view of a precomputed [diff]: removed words struck through, then added words highlighted. */
+@Composable
+fun CompareText(
+    diff: WordDiffResult,
+    modifier: Modifier = Modifier,
+    style: TextStyle = RewriteTextStyles.rewriteText,
+    color: Color = Color.Unspecified,
 ) {
     val colors = RewriteTheme.colors
-    val diff = remember(original, result) { WordDiff.diff(original, result) }
     val originalText = remember(diff, colors) { diff.original.toAnnotatedString(colors) }
     val resultText = remember(diff, colors) { diff.result.toAnnotatedString(colors) }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(RewriteDimens.space8)) {
         CompareLabel(stringResource(R.string.components_original))
-        Text(originalText, style = style)
+        Text(originalText, style = style, color = color)
         CompareLabel(stringResource(R.string.components_result))
-        Text(resultText, style = style)
+        Text(resultText, style = style, color = color)
     }
 }
 

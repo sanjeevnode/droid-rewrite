@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.text.WordDiffResult
+import com.sanjeevnode.droid_rewrite.presentation.components.CompareText
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButton
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonSize
 import com.sanjeevnode.droid_rewrite.presentation.components.RewriteButtonVariant
@@ -63,7 +64,6 @@ import com.sanjeevnode.droid_rewrite.presentation.components.rememberHaptics
 import com.sanjeevnode.droid_rewrite.presentation.components.shimmer
 import com.sanjeevnode.droid_rewrite.presentation.components.spatialSpec
 import com.sanjeevnode.droid_rewrite.presentation.components.streamingCaretInlineContent
-import com.sanjeevnode.droid_rewrite.presentation.components.toAnnotatedString
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteAlpha
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
@@ -203,22 +203,9 @@ private fun CompareBody(diff: WordDiffResult?) {
         }
         return
     }
-    val colors = RewriteTheme.colors
-    val original = remember(diff, colors) { diff.original.toAnnotatedString(colors) }
-    val result = remember(diff, colors) { diff.result.toAnnotatedString(colors) }
     SelectionContainer {
-        Column(verticalArrangement = Arrangement.spacedBy(RewriteDimens.space8)) {
-            CompareLabel(stringResource(R.string.components_original))
-            Text(original, style = RewriteTextStyles.rewriteText, color = scheme.onSurface)
-            CompareLabel(stringResource(R.string.components_result))
-            Text(result, style = RewriteTextStyles.rewriteText, color = scheme.onSurface)
-        }
+        CompareText(diff = diff, color = scheme.onSurface)
     }
-}
-
-@Composable
-private fun CompareLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The straight progress bar and the status line ("Rewriting with Gemini 3.5 Flash · Plain English"), read politely. */

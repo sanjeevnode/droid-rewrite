@@ -53,4 +53,14 @@ class CompareTextTest {
         compose.onNodeWithText("teh cat").assertExists()
         compose.onNodeWithText("the cat").assertExists()
     }
+
+    @Test
+    fun showsAPrecomputedDiffAsItIs() {
+        val diff = WordDiff.diff("one two", "one three")
+
+        compose.setContent { RewriteTheme { CompareText(diff = diff) } }
+
+        compose.onNodeWithText("one two").assertExists()
+        compose.onNodeWithText("one three").assertExists()
+    }
 }
