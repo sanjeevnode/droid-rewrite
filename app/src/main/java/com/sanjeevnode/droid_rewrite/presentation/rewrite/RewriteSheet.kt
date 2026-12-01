@@ -1,5 +1,6 @@
 package com.sanjeevnode.droid_rewrite.presentation.rewrite
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.BottomSheetDefaults
@@ -17,6 +18,8 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.presentation.common.copyText
@@ -51,12 +54,16 @@ fun RewriteSheet(
     val haptics = rememberHaptics()
     val clipLabel = stringResource(R.string.process_text_label)
     val close by rememberUpdatedState(onClose)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     LaunchedEffect(viewModel, sheetState) {
+        // A rewrite can finish while the user is in another app: no buzz there.
+        fun visible() = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        var lastShareAt: Long? = null
         viewModel.effects.collect { effect ->
             when (effect) {
                 is RewriteEffect.Close -> {
-                    if (effect is RewriteEffect.Finish && effect.result != null) haptics.confirm()
+                    if (effect is RewriteEffect.Finish && effect.result != null && visible()) haptics.confirm()
                     sheetState.hideQuietly()
                     close(effect)
                 }
@@ -65,9 +72,16 @@ fun RewriteSheet(
                     val systemConfirms = context.copyText(effect.text, label = clipLabel)
                     if (!systemConfirms) viewModel.showCopied()
                 }
-                is RewriteEffect.Share -> context.shareText(effect.text)
-                RewriteEffect.Succeeded -> haptics.confirm()
-                RewriteEffect.Failed -> haptics.reject()
+                is RewriteEffect.Share -> {
+                    // A double tap would otherwise stack two share sheets.
+                    val now = SystemClock.uptimeMillis()
+                    if (lastShareAt.let { it == null || now - it >= SHARE_GUARD_MILLIS }) {
+                        lastShareAt = now
+                        context.shareText(effect.text)
+                    }
+                }
+                RewriteEffect.Succeeded -> if (visible()) haptics.confirm()
+                RewriteEffect.Failed -> if (visible()) haptics.reject()
             }
         }
     }
@@ -106,6 +120,9 @@ private suspend fun SheetState.hideQuietly() {
         currentCoroutineContext().ensureActive()
     }
 }
+
+/** How long a second Share is ignored after the first. */
+private const val SHARE_GUARD_MILLIS = 1_000L
 
 private val DRAG_HANDLE_WIDTH = 32.dp
 private val DRAG_HANDLE_HEIGHT = 4.dp

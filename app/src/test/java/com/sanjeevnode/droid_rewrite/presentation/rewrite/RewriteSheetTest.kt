@@ -1,7 +1,9 @@
 package com.sanjeevnode.droid_rewrite.presentation.rewrite
 
+import android.app.Application
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
@@ -30,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /** The sheet wired to a real ViewModel: it opens with the result, and its actions reach the clipboard and the activity. */
 @RunWith(RobolectricTestRunner::class)
@@ -90,6 +94,22 @@ class RewriteSheetTest {
         assertEquals(RESULT, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
         assertTrue(closed.isEmpty())
         assertNull(viewModel.closing)
+    }
+
+    @Test
+    fun aDoubleTapOnShareOpensOneShareSheet() {
+        showSheet(RewriteRequest(RewriteSource.Share, "can u send the report", readOnly = true))
+        val app = shadowOf(ApplicationProvider.getApplicationContext<Application>())
+
+        compose.onNodeWithText(context.getString(R.string.rewrite_share)).performClick()
+        compose.onNodeWithText(context.getString(R.string.rewrite_share)).performClick()
+        compose.waitForIdle()
+
+        val chooser = app.nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser?.action)
+        val shared = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals(RESULT, shared?.getStringExtra(Intent.EXTRA_TEXT))
+        assertNull(app.nextStartedActivity)
     }
 
     @Test
