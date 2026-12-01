@@ -18,6 +18,7 @@ import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.model.HistoryEntry
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
@@ -143,6 +144,22 @@ class SettingsScreenTest {
 
         assertNull(keys.savedKey(Provider.GEMINI))
         compose.onAllNodesWithText("Remove key").assertCountEquals(0)
+    }
+
+    @Test
+    fun aFailedKeyTestShowsTheProvidersOwnMessageUnderThePlainLine() {
+        models.failure = RewriteError.InvalidKey(Provider.OPENAI, "Your organization must enable this project.", 403)
+        runBlocking { settings.update { it.copy(activeProvider = Provider.OPENAI) } }
+        showSettings()
+
+        compose.onNode(hasSetTextAction()).performTextInput("sk-new")
+        compose.onNodeWithText("Test key").performClick()
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText("OpenAI said: Your organization must enable this project.", substring = true), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(hasText("OpenAI did not accept this key.", substring = true), useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test

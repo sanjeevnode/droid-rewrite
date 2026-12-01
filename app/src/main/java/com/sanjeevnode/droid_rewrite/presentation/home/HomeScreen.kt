@@ -235,7 +235,7 @@ private fun NeedsModelCallout(state: HomeUiState, provider: Provider, suggested:
         models = models,
         suggested = suggested ?: state.suggestedModelFor(provider),
         loading = state.isRefreshing(provider),
-        error = state.modelErrorFor(provider)?.let { errorCopy(it.error).oneLine },
+        error = state.modelErrorFor(provider)?.let { errorCopy(it.error).withDetails },
         onSelect = { model -> actions.selectModel(provider, model) },
         onRefresh = { actions.refreshModels(provider) },
     )

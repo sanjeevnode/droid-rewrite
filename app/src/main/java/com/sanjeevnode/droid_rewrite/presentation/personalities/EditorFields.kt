@@ -203,7 +203,7 @@ internal fun ModelOverrideFields(
                 onSelect = actions::setModel,
                 loading = state.modelsLoading,
                 onRefresh = actions::refreshModels,
-                error = state.modelLoadError?.let { errorCopy(it.error).oneLine },
+                error = state.modelLoadError?.let { errorCopy(it.error).withDetails },
                 helperText = missingModel,
                 label = stringResource(R.string.personalities_editor_model),
                 suggested = state.suggestedModel,

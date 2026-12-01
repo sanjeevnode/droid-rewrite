@@ -3,6 +3,7 @@ package com.sanjeevnode.droid_rewrite.presentation.home
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -13,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import com.sanjeevnode.droid_rewrite.domain.usecase.ActiveSetup
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import org.junit.Assert.assertEquals
@@ -120,6 +122,19 @@ class HomeContentTest {
         compose.onNodeWithText("“${shorter.name}” uses Anthropic, but no key is saved for it. Add one, or change the personality.")
             .assertIsDisplayed()
         compose.onAllNodesWithText("Use Gemini").assertCountEquals(0)
+    }
+
+    @Test
+    fun aFailedModelListShowsTheProvidersOwnMessage() {
+        val detail = "Generative Language API has not been used in project 123 before or it is disabled."
+        setHome(
+            readyState.copy(
+                setup = ActiveSetup(Provider.GEMINI, null, null, DefaultPersonalities.plainEnglish, hasKey = true),
+                modelLoadErrors = mapOf(Provider.GEMINI to ModelLoadError(Provider.GEMINI, RewriteError.InvalidKey(Provider.GEMINI, detail, 403))),
+            ),
+        )
+
+        compose.onNode(hasText(detail, substring = true), useUnmergedTree = true).assertExists()
     }
 
     @Test

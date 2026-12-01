@@ -104,7 +104,7 @@ internal fun ProviderSheet(
                     onSelect = { actions.selectModel(provider, it) },
                     loading = state.isRefreshing(provider),
                     onRefresh = { actions.refreshModels(provider) },
-                    error = state.modelErrorFor(provider)?.let { errorCopy(it.error).oneLine },
+                    error = state.modelErrorFor(provider)?.let { errorCopy(it.error).withDetails },
                     label = stringResource(R.string.home_provider_model_label, provider.displayName),
                     suggested = state.suggestedModelFor(provider),
                     modifier = Modifier.fillMaxWidth(),

@@ -15,6 +15,9 @@ import com.sanjeevnode.droid_rewrite.presentation.common.withArticle
 data class ErrorCopy(val title: String, val message: String, val details: String?) {
     /** Title and fix on one line, for compact places such as the model list. */
     val oneLine: String get() = "$title $message"
+
+    /** [oneLine], then [details] (the HTTP status and the provider's own message) below it, when there are any. */
+    val withDetails: String get() = details?.let { "$oneLine\n$it" } ?: oneLine
 }
 
 /** The [ErrorCopy] for [error]; a null [error] is an unexpected failure. */

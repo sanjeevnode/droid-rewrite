@@ -9,10 +9,22 @@ import org.junit.Test
 class ErrorCopiesTest {
 
     @Test
-    fun invalidKeyNamesTheProvider() {
+    fun invalidKeyNamesTheProviderAndKeepsItsOwnMessage() {
         val copy = ErrorCopies.keyTest(RewriteError.InvalidKey(Provider.GEMINI, "API key not valid", 400), Provider.GEMINI)
 
-        assertEquals(ErrorCopy(R.string.settings_error_invalid_key, listOf("Gemini")), copy)
+        assertEquals(ErrorCopy(R.string.settings_error_invalid_key, listOf("Gemini"), "API key not valid", Provider.GEMINI), copy)
+    }
+
+    @Test
+    fun theProvidersMessageIsKeptWhereThePlainLineCanOnlyGuess() {
+        val disabled = "Generative Language API has not been used in project 123 before or it is disabled. Enable it by visiting the console."
+        val provider = Provider.GEMINI
+        assertEquals(disabled, ErrorCopies.keyTest(RewriteError.InvalidKey(provider, disabled, 403), provider).providerDetail)
+        assertEquals("limit", ErrorCopies.models(RewriteError.QuotaExceeded(provider, null, "limit"), provider).providerDetail)
+        assertEquals("busy", ErrorCopies.models(RewriteError.Overloaded(provider, null, "busy", 503), provider).providerDetail)
+        assertEquals("oops", ErrorCopies.models(RewriteError.Server(provider, "oops", 500), provider).providerDetail)
+        // A network failure's detail is the app's own wording, not the provider's.
+        assertEquals(null, ErrorCopies.keyTest(RewriteError.Network(provider, "Could not connect to the server."), provider).providerDetail)
     }
 
     @Test
