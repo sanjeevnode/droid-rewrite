@@ -1,29 +1,50 @@
 package com.sanjeevnode.droid_rewrite.presentation.main
 
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeStorageResetter
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
+import com.sanjeevnode.droid_rewrite.domain.model.StorageStatus
 import com.sanjeevnode.droid_rewrite.domain.model.ThemeMode
 import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.presentation.navigation.MainIntentExtras
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.security.KeyStoreException
 
 class MainViewModelTest {
     @get:Rule val mainDispatcher = MainDispatcherRule()
 
     private val storageReset = MutableStateFlow(false)
+    private val storageStatus = MutableStateFlow(StorageStatus.AVAILABLE)
+    private val resetter = FakeStorageResetter()
     private var acknowledged = 0
 
-    private fun viewModel(settings: SettingsRepository = FakeSettingsRepository()) =
-        MainViewModel(settings, storageReset, acknowledgeStorageReset = { acknowledged++ })
+    private fun viewModel(settings: SettingsRepository = FakeSettingsRepository()) = MainViewModel(
+        settingsRepository = settings,
+        storageStatus = storageStatus,
+        storageResetter = resetter,
+        storageReset = storageReset,
+        acknowledgeStorageReset = { acknowledged++ },
+    )
+
+    /** Settings that never load, as while the store waits for the Keystore. */
+    private val pendingSettings = object : SettingsRepository {
+        override val settings: Flow<AppSettings> = MutableSharedFlow()
+        override suspend fun update(transform: (AppSettings) -> AppSettings) = Unit
+    }
+
+    private fun unavailable(themeMode: ThemeMode = ThemeMode.SYSTEM, reset: StorageResetState = StorageResetState.Idle) =
+        MainUiState.StorageUnavailable(themeMode, matchWallpaperColors = false, reset = reset)
 
     @Test
     fun isLoadingUntilSettingsArrive() = runTest {
@@ -51,13 +72,80 @@ class MainViewModelTest {
     }
 
     @Test
-    fun aFailingStoreStillStartsWithDefaults() = runTest {
+    fun aFailingStoreShowsTheNoticeInsteadOfDefaults() = runTest {
         val broken = object : SettingsRepository {
             override val settings: Flow<AppSettings> = flow { error("unreadable") }
             override suspend fun update(transform: (AppSettings) -> AppSettings) = Unit
         }
         val vm = viewModel(broken)
-        assertEquals(MainUiState.Ready(ThemeMode.SYSTEM, matchWallpaperColors = false, onboardingCompleted = false), vm.uiState.value)
+        // Defaults would send a set-up user back to onboarding.
+        assertEquals(unavailable(), vm.uiState.value)
+    }
+
+    @Test
+    fun unavailableStorageShowsTheNoticeBeforeSettingsLoad() = runTest {
+        val vm = viewModel(pendingSettings)
+        assertFalse(vm.isReady)
+
+        storageStatus.value = StorageStatus.UNAVAILABLE
+
+        assertEquals(unavailable(), vm.uiState.value)
+        assertTrue(vm.isReady)
+    }
+
+    @Test
+    fun theNoticeKeepsTheUsersThemeAndGoesWhenStorageRecovers() = runTest {
+        val settings = FakeSettingsRepository(AppSettings(themeMode = ThemeMode.DARK, onboardingCompleted = true))
+        val vm = viewModel(settings)
+
+        storageStatus.value = StorageStatus.UNAVAILABLE
+        assertEquals(unavailable(ThemeMode.DARK), vm.uiState.value)
+
+        storageStatus.value = StorageStatus.AVAILABLE
+        assertEquals(MainUiState.Ready(ThemeMode.DARK, matchWallpaperColors = false, onboardingCompleted = true), vm.uiState.value)
+    }
+
+    @Test
+    fun resetDeletesTheDataAndThenAsksForARestart() = runTest {
+        storageStatus.value = StorageStatus.UNAVAILABLE
+        val vm = viewModel(pendingSettings)
+
+        vm.resetAppData()
+
+        assertEquals(1, resetter.resets)
+        assertEquals(unavailable(reset = StorageResetState.Done), vm.uiState.value)
+    }
+
+    @Test
+    fun theNoticeStaysWhileAResetRunsEvenIfStorageRecovers() = runTest {
+        storageStatus.value = StorageStatus.UNAVAILABLE
+        val gate = CompletableDeferred<Unit>().also { resetter.gate = it }
+        val vm = viewModel()
+
+        vm.resetAppData()
+        vm.resetAppData()
+        storageStatus.value = StorageStatus.AVAILABLE
+
+        assertEquals(unavailable(reset = StorageResetState.Resetting), vm.uiState.value)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, resetter.resets)
+        assertEquals(unavailable(reset = StorageResetState.Done), vm.uiState.value)
+    }
+
+    @Test
+    fun aFailedResetSaysSoAndCanBeTriedAgain() = runTest {
+        storageStatus.value = StorageStatus.UNAVAILABLE
+        resetter.failure = KeyStoreException("Keystore is not answering")
+        val vm = viewModel(pendingSettings)
+
+        vm.resetAppData()
+        assertEquals(unavailable(reset = StorageResetState.Failed), vm.uiState.value)
+
+        resetter.failure = null
+        vm.resetAppData()
+        assertEquals(1, resetter.resets)
+        assertEquals(unavailable(reset = StorageResetState.Done), vm.uiState.value)
     }
 
     @Test

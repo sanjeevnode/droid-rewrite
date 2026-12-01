@@ -19,14 +19,21 @@ import com.sanjeevnode.droid_rewrite.presentation.navigation.MainIntentExtras
  *
  * The first frame waits until settings are loaded so the app never flashes the wrong theme. A launch intent
  * with [MainIntentExtras.OPEN] = [MainIntentExtras.OPEN_SETTINGS] (for example "Settings" on the rewrite
- * sheet's error) opens the Settings tab, in [onCreate] and in [onNewIntent].
+ * sheet's error) opens the Settings tab, in [onCreate] and in [onNewIntent]. While saved data cannot be opened it
+ * shows a notice instead, whose "Reset app data" ends by restarting the app ([restartApp]).
  */
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels {
         viewModelFactory {
             initializer {
                 val container = (application as RewriteApplication).container
-                MainViewModel(container.settingsRepository, container.storageReset, container::acknowledgeStorageReset)
+                MainViewModel(
+                    settingsRepository = container.settingsRepository,
+                    storageStatus = container.storageStatus,
+                    storageResetter = container.storageResetter,
+                    storageReset = container.storageReset,
+                    acknowledgeStorageReset = container::acknowledgeStorageReset,
+                )
             }
         }
     }
@@ -38,7 +45,7 @@ class MainActivity : ComponentActivity() {
         // A recreated activity already handled its intent; handling it again would undo the user's navigation.
         if (savedInstanceState == null) viewModel.onOpenExtra(intent?.getStringExtra(MainIntentExtras.OPEN))
         holdFirstFrameUntilReady()
-        setContent { MainApp(viewModel) }
+        setContent { MainApp(viewModel, onRestart = { restartApp() }) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -59,7 +66,10 @@ class MainActivity : ComponentActivity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 
-    /** Keeps the splash (or window background) on screen until the settings, and so the theme, are known. */
+    /**
+     * Keeps the splash (or window background) on screen until the settings, and so the theme, are known, or until
+     * it is clear that saved data cannot be opened.
+     */
     private fun holdFirstFrameUntilReady() {
         val content: View = findViewById(android.R.id.content)
         content.viewTreeObserver.addOnPreDrawListener(
