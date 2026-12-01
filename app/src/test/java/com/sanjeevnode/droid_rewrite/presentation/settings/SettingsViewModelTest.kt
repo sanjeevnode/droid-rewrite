@@ -245,6 +245,44 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun removingAKeyStopsATestStillRunningSoItIsNotSavedAgain() = runTest {
+        keys.setKey(Provider.GEMINI, "AIza-saved")
+        val gated = GatedModelRepository(models)
+        val vm = viewModel(gated)
+        observe(vm)
+        vm.onKeyChange(Provider.GEMINI, "AIza-new")
+        vm.testKey(Provider.GEMINI)
+        assertEquals(KeyTestState.Testing, vm.card(Provider.GEMINI).keyTest)
+
+        vm.removeKey(Provider.GEMINI)
+        gated.open()
+        advanceUntilIdle()
+
+        val gemini = vm.card(Provider.GEMINI)
+        assertNull(keys.savedKey(Provider.GEMINI))
+        assertFalse(gemini.hasKey)
+        assertEquals("", gemini.keyDraft)
+        assertEquals(KeyTestState.Idle, gemini.keyTest)
+        assertFalse(gemini.canTestKey)
+    }
+
+    @Test
+    fun aSecondTapWhileTestingDoesNotStartAnotherTest() = runTest {
+        val gated = GatedModelRepository(models)
+        val vm = viewModel(gated)
+        observe(vm)
+        vm.onKeyChange(Provider.GEMINI, "AIza-new")
+
+        vm.testKey(Provider.GEMINI)
+        vm.testKey(Provider.GEMINI)
+        gated.open()
+        advanceUntilIdle()
+
+        assertEquals(1, models.refreshes.size)
+        assertEquals(listOf(Provider.GEMINI to "AIza-new"), keys.saves)
+    }
+
+    @Test
     fun refreshModelsLoadsTheListAndPicksTheDefault() = runTest {
         keys.setKey(Provider.GEMINI, "AIza-saved")
         val vm = viewModel()

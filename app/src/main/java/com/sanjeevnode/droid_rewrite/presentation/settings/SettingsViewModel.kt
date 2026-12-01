@@ -13,6 +13,8 @@ import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.text.DefaultModelSelector
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +47,7 @@ class SettingsViewModel(
     private val modelLoads = MutableStateFlow(Provider.entries.associateWith { ModelLoad() })
     private val expanded = MutableStateFlow(emptySet<Provider>())
     private val feedback = Channel<KeyFeedback>(Channel.BUFFERED)
+    private val keyTestJobs = mutableMapOf<Provider, Job>()
 
     /** Key test outcomes, for haptics. */
     val keyFeedback: Flow<KeyFeedback> = feedback.receiveAsFlow()
@@ -104,7 +107,7 @@ class SettingsViewModel(
         if (current.test == KeyTestState.Testing) return
         val candidate = current.draft
         updateKey(provider) { it.copy(test = KeyTestState.Testing) }
-        viewModelScope.launch {
+        keyTestJobs[provider] = viewModelScope.launch {
             val result = runKeyTest { testApiKey(provider, candidate) }
             updateKey(provider) { now ->
                 val saved = if (result is KeyTestState.Valid) candidate.trim() else now.saved
@@ -124,9 +127,14 @@ class SettingsViewModel(
         }
     }
 
-    /** Deletes the saved key of [provider] and empties its field. */
+    /**
+     * Deletes the saved key of [provider] and empties its field. A key test still running for it is stopped first,
+     * so a key that passes a moment later cannot be saved again after the user removed it.
+     */
     fun removeKey(provider: Provider) {
+        val runningTest = keyTestJobs.remove(provider)
         viewModelScope.launch {
+            runningTest?.cancelAndJoin()
             apiKeys.setKey(provider, null)
             updateKey(provider) { KeyLocal() }
             modelLoads.update { it + (provider to ModelLoad()) }
