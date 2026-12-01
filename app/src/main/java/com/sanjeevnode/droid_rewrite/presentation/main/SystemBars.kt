@@ -7,7 +7,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.toArgb
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 
@@ -21,11 +21,14 @@ internal fun SystemBarsFollowTheme() {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val dark = RewriteTheme.isDark
     val navigationScrim = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = NAVIGATION_SCRIM_ALPHA).toArgb()
-    LaunchedEffect(activity, dark, navigationScrim) {
+    // Applied while the composition is applied, before the frame draws, so the bars never show a frame of the
+    // wrong icon colour after the theme changes.
+    DisposableEffect(activity, dark, navigationScrim) {
         activity.enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
             navigationBarStyle = SystemBarStyle.auto(navigationScrim, navigationScrim) { dark },
         )
+        onDispose {}
     }
 }
 

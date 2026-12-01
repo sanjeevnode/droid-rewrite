@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
@@ -142,8 +143,8 @@ private fun NavGraphBuilder.appDestinations(navController: NavHostController) {
             onOpenSettings = { navController.navigateToTab(Routes.SETTINGS) },
         )
     }
-    destination(Routes.PERSONALITIES) {
-        PersonalitiesScreen(onOpenEditor = { id -> navController.navigate(Routes.editor(id)) { launchSingleTop = true } })
+    destination(Routes.PERSONALITIES) { entry ->
+        PersonalitiesScreen(onOpenEditor = { id -> navController.openEditor(from = entry, personalityId = id) })
     }
     destination(
         route = Routes.EDITOR,
@@ -177,6 +178,15 @@ private fun NavGraphBuilder.destination(
     composable(route = route, arguments = arguments) { entry ->
         CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) { content(entry) }
     }
+}
+
+/**
+ * Opens the editor for [personalityId] (null for a new personality) from the destination [from]. Like
+ * dropUnlessResumed, for a callback with an argument: a second tap while the editor is already opening, or a tap
+ * during [from]'s own transition, is dropped instead of stacking another editor.
+ */
+fun NavController.openEditor(from: NavBackStackEntry, personalityId: String?) {
+    if (from.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) navigate(Routes.editor(personalityId))
 }
 
 /**

@@ -69,9 +69,15 @@ internal fun EditorLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The icon row: the current icon (stamped), four quick choices and "More icons". */
+/** The icon row: the current icon (stamped) among the saved icon and four quick choices, and "More icons". */
 @Composable
-internal fun IconPickerRow(icon: String, onIconChange: (String) -> Unit, onMoreIcons: () -> Unit, modifier: Modifier = Modifier) {
+internal fun IconPickerRow(
+    icon: String,
+    savedIcon: String,
+    onIconChange: (String) -> Unit,
+    onMoreIcons: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(RewriteDimens.space8)) {
         EditorLabel(stringResource(R.string.personalities_editor_icon))
         FlowRow(
@@ -79,7 +85,7 @@ internal fun IconPickerRow(icon: String, onIconChange: (String) -> Unit, onMoreI
             horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space4),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            quickIconChoices(icon).forEach { key ->
+            quickIconChoices(current = icon, saved = savedIcon).forEach { key ->
                 IconChoice(iconKey = key, selected = key == icon, onClick = { onIconChange(key) })
             }
             RewriteButton(

@@ -228,7 +228,7 @@ private fun EditorForm(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
             )
         }
-        IconPickerRow(icon = draft.icon, onIconChange = actions::setIcon, onMoreIcons = onMoreIcons)
+        IconPickerRow(icon = draft.icon, savedIcon = state.baseline.icon, onIconChange = actions::setIcon, onMoreIcons = onMoreIcons)
         Column(verticalArrangement = Arrangement.spacedBy(RewriteDimens.space4)) {
             val nameError = nameTouched && !draft.nameValid
             RewriteTextField(

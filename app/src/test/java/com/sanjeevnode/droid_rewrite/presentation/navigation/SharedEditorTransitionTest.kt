@@ -75,12 +75,12 @@ class SharedEditorTransitionTest {
                 SharedTransitionLayout {
                     CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                         NavHost(navController, startDestination = Routes.PERSONALITIES) {
-                            composable(Routes.PERSONALITIES) {
+                            composable(Routes.PERSONALITIES) { entry ->
                                 CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                                     PersonalitiesContent(
                                         state = PersonalitiesUiState(loading = false, personalities = DefaultPersonalities.initial),
                                         actions = listActions,
-                                        onOpenEditor = { id -> navController.navigate(Routes.editor(id)) },
+                                        onOpenEditor = { id -> navController.openEditor(from = entry, personalityId = id) },
                                     )
                                 }
                             }
@@ -118,6 +118,20 @@ class SharedEditorTransitionTest {
         compose.waitForIdle()
         assertEquals(Routes.PERSONALITIES, navController.currentDestination?.route)
         compose.onNodeWithText(context.getString(R.string.personalities_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aDoubleTapOpensOneEditor() {
+        setHost()
+        compose.runOnIdle {
+            val list = requireNotNull(navController.currentBackStackEntry)
+            navController.openEditor(from = list, personalityId = null)
+            navController.openEditor(from = list, personalityId = DefaultPersonalities.starters.first().id)
+        }
+        compose.waitForIdle()
+        val routes = navController.currentBackStack.value.mapNotNull { it.destination.route }
+        assertEquals(listOf(Routes.PERSONALITIES, Routes.EDITOR), routes)
+        compose.onNodeWithText(context.getString(R.string.personalities_editor_title_new)).assertIsDisplayed()
     }
 
     @Test

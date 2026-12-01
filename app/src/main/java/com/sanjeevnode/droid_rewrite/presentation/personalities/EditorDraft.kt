@@ -45,7 +45,14 @@ data class EditorDraft(
     }
 }
 
-/** The icon itself first, then the first four other icons of [PersonalityIcons.ALL]: the editor's quick choices. */
-fun quickIconChoices(current: String): List<String> = listOf(current) + PersonalityIcons.ALL.filter { it != current }.take(QUICK_ICON_COUNT)
+/**
+ * The editor's quick icon choices: the icon the personality had when the editor opened ([saved]), then the first
+ * four other icons of [PersonalityIcons.ALL]. The order stays put while the user taps through them, so a tap
+ * only moves the stamp; an icon picked under "More icons" that is not among them takes the first slot.
+ */
+fun quickIconChoices(current: String, saved: String): List<String> {
+    val choices = listOf(saved) + PersonalityIcons.ALL.filter { it != saved }.take(QUICK_ICON_COUNT)
+    return if (current in choices) choices else listOf(current) + choices.dropLast(1)
+}
 
 private const val QUICK_ICON_COUNT = 4

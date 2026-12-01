@@ -52,11 +52,26 @@ class EditorDraftTest {
     }
 
     @Test
-    fun quickChoicesStartWithTheCurrentIconAndNeverRepeatIt() {
-        assertEquals(listOf("bolt") + PersonalityIcons.ALL.take(4), quickIconChoices("bolt"))
-        val forDefault = quickIconChoices(PersonalityIcons.DEFAULT)
+    fun quickChoicesStartWithTheSavedIconAndNeverRepeatIt() {
+        assertEquals(listOf("bolt") + PersonalityIcons.ALL.take(4), quickIconChoices(current = "bolt", saved = "bolt"))
+        val forDefault = quickIconChoices(PersonalityIcons.DEFAULT, PersonalityIcons.DEFAULT)
         assertEquals(5, forDefault.size)
         assertEquals(forDefault.distinct(), forDefault)
         assertEquals(PersonalityIcons.DEFAULT, forDefault.first())
+    }
+
+    @Test
+    fun tappingAQuickChoiceKeepsTheirOrder() {
+        val saved = quickIconChoices(current = "work", saved = "work")
+        assertEquals(saved, quickIconChoices(current = saved[3], saved = "work"))
+    }
+
+    @Test
+    fun anIconFromMoreIconsTakesTheFirstSlotAndKeepsTheSavedOne() {
+        val choices = quickIconChoices(current = "terminal", saved = "work")
+        assertEquals("terminal", choices.first())
+        assertEquals("work", choices[1])
+        assertEquals(5, choices.size)
+        assertEquals(choices.distinct(), choices)
     }
 }
