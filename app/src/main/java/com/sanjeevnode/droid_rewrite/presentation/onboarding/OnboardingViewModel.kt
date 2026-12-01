@@ -2,6 +2,7 @@ package com.sanjeevnode.droid_rewrite.presentation.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sanjeevnode.droid_rewrite.di.InAppReplacement
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import com.sanjeevnode.droid_rewrite.domain.repository.ApiKeyRepository
@@ -41,6 +42,7 @@ class OnboardingViewModel(
     private val refreshModelsUseCase: RefreshModelsUseCase,
     apiKeys: ApiKeyRepository,
     observeActiveSetup: ObserveActiveSetupUseCase,
+    private val inAppReplacement: StateFlow<InAppReplacement?>,
     sampleText: String,
 ) : ViewModel() {
 
@@ -51,6 +53,9 @@ class OnboardingViewModel(
 
     /** Haptics and the signal to leave onboarding. */
     val effects: Flow<OnboardingEffect> = effectChannel.receiveAsFlow()
+
+    /** The number of the last in-app replacement already seen: only a newer one can be the "Try it" rewrite. */
+    private var seenReplacement = inAppReplacement.value?.number ?: 0
 
     private var providerChosen = false
     private var finishing = false
@@ -151,11 +156,16 @@ class OnboardingViewModel(
         mutableState.value.tryItBlocker?.let { selectProvider(it.provider) }
     }
 
-    /** The "Try it" field changed. When the change looks like Rewrite replaced the selection, the success page shows. */
+    /**
+     * The "Try it" field changed. It counts as Rewrite working only when the rewrite sheet has just sent text back
+     * into this app and the field now holds it: typing or pasting over a selection never shows the success page.
+     */
     fun onTryItTextChange(text: String) {
+        val replacement = inAppReplacement.value?.takeIf { it.number > seenReplacement && text.contains(it.text) }
+        if (replacement != null) seenReplacement = replacement.number
         var newlySucceeded = false
         mutableState.update { current ->
-            newlySucceeded = !current.succeeded && TryItDetector.isRewrite(current.tryItText, text)
+            newlySucceeded = !current.succeeded && replacement != null && text != current.tryItText
             current.copy(tryItText = text, succeeded = current.succeeded || newlySucceeded)
         }
         if (newlySucceeded) effectChannel.trySend(OnboardingEffect.Succeeded)

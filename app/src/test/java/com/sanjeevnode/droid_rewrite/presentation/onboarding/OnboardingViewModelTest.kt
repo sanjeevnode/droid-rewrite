@@ -1,5 +1,6 @@
 package com.sanjeevnode.droid_rewrite.presentation.onboarding
 
+import com.sanjeevnode.droid_rewrite.di.InAppReplacement
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
@@ -18,8 +19,10 @@ import com.sanjeevnode.droid_rewrite.presentation.settings.KeyTestState
 import com.sanjeevnode.droid_rewrite.presentation.settings.MainDispatcherRule
 import com.sanjeevnode.droid_rewrite.presentation.settings.PerCallGatedModelRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -40,6 +43,10 @@ class OnboardingViewModelTest {
     private val settings = FakeSettingsRepository()
     private val keys = FakeApiKeyRepository()
     private val models = FakeModelRepository(remote = mapOf(Provider.ANTHROPIC to claudeModels))
+    private val replacements = MutableStateFlow<InAppReplacement?>(null)
+
+    /** The rewrite sheet sent [text] back into the app, as RewriteActivity records it. */
+    private fun sheetReplaced(text: String) = replacements.update { InAppReplacement((it?.number ?: 0) + 1, text) }
 
     private fun viewModel(
         settings: SettingsRepository = this.settings,
@@ -51,6 +58,7 @@ class OnboardingViewModelTest {
         refreshModelsUseCase = RefreshModelsUseCase(keys, modelRepository),
         apiKeys = keys,
         observeActiveSetup = ObserveActiveSetupUseCase(settings, FakePersonalityRepository(), keys, modelRepository),
+        inAppReplacement = replacements,
         sampleText = SAMPLE,
     )
 
@@ -328,10 +336,33 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun typingOrPastingOverASelectionIsNotSuccess() = runTest {
+        val vm = viewModel()
+
+        // One key typed over "due to": an edit that looks like a short rewrite.
+        vm.onTryItTextChange(SAMPLE.replace("due to", "f"))
+        // A pasted phrase over the whole sentence.
+        vm.onTryItTextChange(SAMPLE.replace(SENTENCE, "The office is closed on Monday."))
+
+        assertFalse(vm.state.value.succeeded)
+    }
+
+    @Test
+    fun aReplacementFromBeforeOnboardingOpenedIsNotSuccess() = runTest {
+        sheetReplaced("The office is closed on Monday.")
+        val vm = viewModel()
+
+        vm.onTryItTextChange(SAMPLE.replace(SENTENCE, "The office is closed on Monday."))
+
+        assertFalse(vm.state.value.succeeded)
+    }
+
+    @Test
     fun rewriteInTheTryItFieldShowsSuccess() = runTest {
         val vm = viewModel()
         val rewritten = SAMPLE.replace(SENTENCE, "The office is closed on Monday for the holiday.")
 
+        sheetReplaced("The office is closed on Monday for the holiday.")
         vm.onTryItTextChange(rewritten)
 
         assertTrue(vm.state.value.succeeded)
@@ -342,6 +373,7 @@ class OnboardingViewModelTest {
     @Test
     fun startAfterSuccessFinishes() = runTest {
         val vm = viewModel()
+        sheetReplaced("The office is closed on Monday.")
         vm.onTryItTextChange(SAMPLE.replace(SENTENCE, "The office is closed on Monday."))
 
         vm.finish()

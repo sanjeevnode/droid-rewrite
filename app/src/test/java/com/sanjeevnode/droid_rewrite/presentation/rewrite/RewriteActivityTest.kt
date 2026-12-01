@@ -109,6 +109,8 @@ class RewriteActivityTest {
         val result = scenario.result
         assertEquals(Activity.RESULT_OK, result.resultCode)
         assertEquals(RESULT, result.resultData?.getStringExtra(Intent.EXTRA_PROCESS_TEXT))
+        // The caller is this app (as onboarding's "Try it" is), so the replacement is recorded for it.
+        assertEquals(RESULT, fakes.inAppReplacement.value?.text)
     }
 
     @Test

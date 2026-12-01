@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import com.sanjeevnode.droid_rewrite.di.InAppReplacement
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
 import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
@@ -28,6 +29,7 @@ import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -45,6 +47,7 @@ class OnboardingScreenTest {
     private val keys = FakeApiKeyRepository()
     private val models = FakeModelRepository(remote = mapOf(Provider.ANTHROPIC to listOf("claude-haiku-5-5", "claude-sonnet-5-5")))
     private var finished = 0
+    private val replacements = MutableStateFlow<InAppReplacement?>(null)
 
     private fun pressBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
@@ -56,6 +59,7 @@ class OnboardingScreenTest {
             refreshModelsUseCase = RefreshModelsUseCase(keys, models),
             apiKeys = keys,
             observeActiveSetup = ObserveActiveSetupUseCase(settings, FakePersonalityRepository(), keys, models),
+            inAppReplacement = replacements,
             sampleText = SAMPLE,
         )
         compose.setContent {
@@ -182,6 +186,7 @@ class OnboardingScreenTest {
     fun rewriteInTryItShowsSuccessAndBackFinishes() {
         val viewModel = showOnboarding()
 
+        replacements.value = InAppReplacement(1, "the office is closed on Monday.")
         compose.runOnUiThread { viewModel.onTryItTextChange("Hi all, the office is closed on Monday.") }
         compose.onNodeWithText("You're all set.").assertIsDisplayed()
         pressBack()
@@ -235,6 +240,7 @@ class OnboardingScreenTest {
             refreshModelsUseCase = RefreshModelsUseCase(keys, models),
             apiKeys = keys,
             observeActiveSetup = ObserveActiveSetupUseCase(settings, FakePersonalityRepository(), keys, models),
+            inAppReplacement = replacements,
             sampleText = SAMPLE,
         )
         var requested by mutableStateOf(false)

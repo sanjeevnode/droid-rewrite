@@ -78,6 +78,7 @@ fun OnboardingScreen(
             refreshModelsUseCase = container.refreshModels,
             apiKeys = container.apiKeyRepository,
             observeActiveSetup = container.observeActiveSetup,
+            inAppReplacement = container.inAppReplacement,
             sampleText = sample,
         )
     }

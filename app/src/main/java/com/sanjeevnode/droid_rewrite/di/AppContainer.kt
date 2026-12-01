@@ -11,7 +11,10 @@ import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteTextUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.TestApiKeyUseCase
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * The app's single instances, as domain types only: the UI never sees the data layer. A subclass supplies the
@@ -26,6 +29,18 @@ abstract class AppContainer {
     abstract val storageReset: StateFlow<Boolean>
 
     abstract fun acknowledgeStorageReset()
+
+    private val inAppReplacementState = MutableStateFlow<InAppReplacement?>(null)
+
+    /**
+     * The last rewrite the sheet sent back into one of this app's own text fields (onboarding's "Try it", Home's
+     * playground), or null before the first. Onboarding uses it to tell a real rewrite from typing or pasting over
+     * a selection. Kept in memory only.
+     */
+    val inAppReplacement: StateFlow<InAppReplacement?> = inAppReplacementState.asStateFlow()
+
+    /** Records that the sheet sent [text] back into one of this app's own text fields. */
+    fun recordInAppReplacement(text: String) = inAppReplacementState.update { InAppReplacement((it?.number ?: 0) + 1, text) }
 
     abstract val settingsRepository: SettingsRepository
     abstract val personalityRepository: PersonalityRepository
@@ -44,3 +59,6 @@ abstract class AppContainer {
     }
     val deletePersonality: DeletePersonalityUseCase by lazy { DeletePersonalityUseCase(personalityRepository, settingsRepository) }
 }
+
+/** A rewrite the sheet sent back into one of the app's own text fields: the [number]th since the app started. */
+data class InAppReplacement(val number: Int, val text: String)

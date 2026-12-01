@@ -104,6 +104,8 @@ class RewriteActivity : ComponentActivity() {
         if (isFinishing) return
         if (result != null) {
             setResult(Activity.RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, result))
+            // Onboarding's "Try it" tells a real rewrite from typing by this, not by guessing from the edit.
+            if (callingPackage == packageName) container.recordInAppReplacement(result)
         } else {
             setResult(Activity.RESULT_CANCELED)
         }
