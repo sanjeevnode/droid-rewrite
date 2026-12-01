@@ -60,6 +60,13 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
+            // The README screenshot renderer runs only with -PscreenshotsDir=<dir>; CI never passes it.
+            val screenshotsDir = providers.gradleProperty("screenshotsDir").orNull
+            all { test ->
+                if (screenshotsDir != null) {
+                    test.systemProperty("rewrite.screenshots.dir", rootProject.file(screenshotsDir).absolutePath)
+                }
+            }
         }
     }
 
