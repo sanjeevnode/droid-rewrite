@@ -1,6 +1,7 @@
 package com.sanjeevnode.droid_rewrite.presentation.navigation
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -26,8 +27,12 @@ import com.sanjeevnode.droid_rewrite.presentation.personalities.PersonalitiesUiS
 import com.sanjeevnode.droid_rewrite.presentation.personalities.PersonalityEditorActions
 import com.sanjeevnode.droid_rewrite.presentation.personalities.PersonalityEditorContent
 import com.sanjeevnode.droid_rewrite.presentation.personalities.PersonalityEditorUiState
+import com.sanjeevnode.droid_rewrite.presentation.theme.LocalReducedMotion
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,6 +99,7 @@ class SharedEditorTransitionTest {
                                         actions = editorActions,
                                         onClose = { navController.popBackStack() },
                                         modifier = Modifier.editorSharedBounds(rememberEditorSharedTransition(EditorSharedKey(id))),
+                                        iconModifier = Modifier.editorSharedIcon(rememberEditorIconTransition(id)),
                                     )
                                 }
                             }
@@ -132,6 +138,35 @@ class SharedEditorTransitionTest {
         val routes = navController.currentBackStack.value.mapNotNull { it.destination.route }
         assertEquals(listOf(Routes.PERSONALITIES, Routes.EDITOR), routes)
         compose.onNodeWithText(context.getString(R.string.personalities_editor_title_new)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theIconTileIsSharedOnlyForAnExistingPersonalityWithMotionOn() {
+        val transitions = mutableMapOf<String, EditorSharedTransition?>()
+        compose.setContent {
+            RewriteTheme {
+                SharedTransitionLayout {
+                    AnimatedVisibility(visible = true) {
+                        CompositionLocalProvider(
+                            LocalSharedTransitionScope provides this@SharedTransitionLayout,
+                            LocalNavAnimatedVisibilityScope provides this,
+                        ) {
+                            transitions["existing"] = rememberEditorIconTransition("starter-shorter")
+                            transitions["new"] = rememberEditorIconTransition(null)
+                            CompositionLocalProvider(LocalReducedMotion provides true) {
+                                transitions["reduced"] = rememberEditorIconTransition("starter-shorter")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        assertNotNull(transitions["existing"])
+        assertNull(transitions["new"])
+        assertNull(transitions["reduced"])
+        assertTrue(transitions.keys.containsAll(listOf("existing", "new", "reduced")))
     }
 
     @Test

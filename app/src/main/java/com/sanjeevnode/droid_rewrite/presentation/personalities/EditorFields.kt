@@ -68,7 +68,10 @@ internal fun EditorLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The icon row: the current icon (stamped) among the saved icon and four quick choices, and "More icons". */
+/**
+ * The icon row: the current icon (stamped) among the saved icon and four quick choices, and "More icons".
+ * [selectedIconModifier] goes on the current icon's tile.
+ */
 @Composable
 internal fun IconPickerRow(
     icon: String,
@@ -76,6 +79,7 @@ internal fun IconPickerRow(
     onIconChange: (String) -> Unit,
     onMoreIcons: () -> Unit,
     modifier: Modifier = Modifier,
+    selectedIconModifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(RewriteDimens.space8)) {
         EditorLabel(stringResource(R.string.personalities_editor_icon))
@@ -85,7 +89,13 @@ internal fun IconPickerRow(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             quickIconChoices(current = icon, saved = savedIcon).forEach { key ->
-                IconChoice(iconKey = key, selected = key == icon, onClick = { onIconChange(key) })
+                val selected = key == icon
+                IconChoice(
+                    iconKey = key,
+                    selected = selected,
+                    onClick = { onIconChange(key) },
+                    tileModifier = if (selected) selectedIconModifier else Modifier,
+                )
             }
             RewriteButton(
                 text = stringResource(R.string.personalities_editor_more_icons),
@@ -96,9 +106,15 @@ internal fun IconPickerRow(
     }
 }
 
-/** One icon to pick: a 40dp tile (stamped when [selected]) inside a 48dp target, announced by name. */
+/** One icon to pick: a 40dp tile (stamped when [selected], with [tileModifier]) inside a 48dp target, announced by name. */
 @Composable
-internal fun IconChoice(iconKey: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun IconChoice(
+    iconKey: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tileModifier: Modifier = Modifier,
+) {
     val description = stringResource(R.string.personalities_editor_icon_description, iconKey.replace('_', ' '))
     Box(
         modifier = modifier
@@ -108,7 +124,7 @@ internal fun IconChoice(iconKey: String, selected: Boolean, onClick: () -> Unit,
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        PersonalityIconTile(iconKey, stamped = selected)
+        PersonalityIconTile(iconKey, modifier = tileModifier, stamped = selected)
     }
 }
 

@@ -55,6 +55,8 @@ import com.sanjeevnode.droid_rewrite.presentation.components.SkeletonRow
 import com.sanjeevnode.droid_rewrite.presentation.components.rememberHaptics
 import com.sanjeevnode.droid_rewrite.presentation.navigation.EditorSharedKey
 import com.sanjeevnode.droid_rewrite.presentation.navigation.editorSharedBounds
+import com.sanjeevnode.droid_rewrite.presentation.navigation.editorSharedIcon
+import com.sanjeevnode.droid_rewrite.presentation.navigation.rememberEditorIconTransition
 import com.sanjeevnode.droid_rewrite.presentation.navigation.rememberEditorSharedTransition
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
@@ -225,6 +227,7 @@ private fun PersonalityList(state: PersonalitiesUiState, actions: PersonalitiesA
                     onDelete = { actions.requestDelete(personality.id) },
                     onReset = { actions.requestReset(personality.id) },
                     lifted = isDragging,
+                    iconModifier = Modifier.editorSharedIcon(rememberEditorIconTransition(personality.id)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .editorSharedBounds(rememberEditorSharedTransition(EditorSharedKey(personality.id)))

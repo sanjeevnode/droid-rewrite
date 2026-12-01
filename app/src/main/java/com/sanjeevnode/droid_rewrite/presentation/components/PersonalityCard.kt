@@ -38,7 +38,8 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
  * personality cannot be deleted, so its menu shows Reset instead of Delete.
  *
  * Tapping the card makes it active ([onClick]). [lifted] raises it while it is dragged; [dragHandle] is an
- * optional trailing slot for the reorder handle.
+ * optional trailing slot for the reorder handle. [iconModifier] goes on the icon tile, for example to share it
+ * with the editor as its own element.
  */
 @Composable
 fun PersonalityCard(
@@ -52,6 +53,7 @@ fun PersonalityCard(
     modifier: Modifier = Modifier,
     lifted: Boolean = false,
     dragHandle: (@Composable () -> Unit)? = null,
+    iconModifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val preview = remember(personality.prompt) { personality.prompt.lines().joinToString(" ") { it.trim() }.trim() }
@@ -63,7 +65,7 @@ fun PersonalityCard(
         onClickLabel = stringResource(R.string.components_use_personality),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(RewriteDimens.space16)) {
-            PersonalityIconTile(personality.icon, stamped = active)
+            PersonalityIconTile(personality.icon, modifier = iconModifier, stamped = active)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RewriteDimens.space4)) {
                 Text(personality.name, style = MaterialTheme.typography.titleMedium)
                 if (active || personality.builtIn) {

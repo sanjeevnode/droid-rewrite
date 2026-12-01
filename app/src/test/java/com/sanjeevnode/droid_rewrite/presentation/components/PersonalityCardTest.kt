@@ -1,15 +1,19 @@
 package com.sanjeevnode.droid_rewrite.presentation.components
 
 import android.content.Context
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Personality
+import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -37,9 +41,20 @@ class PersonalityCardTest {
                     onDuplicate = { calls += "duplicate" },
                     onDelete = { calls += "delete" },
                     onReset = { calls += "reset" },
+                    iconModifier = Modifier.testTag(ICON_TAG),
                 )
             }
         }
+    }
+
+    @Test
+    fun theIconModifierGoesOnTheIconTile() {
+        setCard(DefaultPersonalities.plainEnglish)
+
+        val tile = compose.onNodeWithTag(ICON_TAG, useUnmergedTree = true).fetchSemanticsNode()
+        val tileSize = with(compose.density) { RewriteDimens.monogram.roundToPx() }
+        assertEquals(tileSize, tile.size.width)
+        assertEquals(tileSize, tile.size.height)
     }
 
     private fun openMenu(personality: Personality) {
@@ -82,5 +97,9 @@ class PersonalityCardTest {
         setCard(starter)
         compose.onNodeWithText(starter.name).performClick()
         assertEquals(listOf("click"), calls)
+    }
+
+    private companion object {
+        const val ICON_TAG = "personality.icon"
     }
 }

@@ -62,6 +62,8 @@ import com.sanjeevnode.droid_rewrite.presentation.components.RewriteTextField
 import com.sanjeevnode.droid_rewrite.presentation.components.rememberHaptics
 import com.sanjeevnode.droid_rewrite.presentation.navigation.EditorSharedKey
 import com.sanjeevnode.droid_rewrite.presentation.navigation.editorSharedBounds
+import com.sanjeevnode.droid_rewrite.presentation.navigation.editorSharedIcon
+import com.sanjeevnode.droid_rewrite.presentation.navigation.rememberEditorIconTransition
 import com.sanjeevnode.droid_rewrite.presentation.navigation.rememberEditorSharedTransition
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
@@ -109,16 +111,21 @@ fun PersonalityEditorScreen(personalityId: String?, onClose: () -> Unit, modifie
         actions = viewModel,
         onClose = onClose,
         modifier = modifier.editorSharedBounds(rememberEditorSharedTransition(EditorSharedKey(personalityId))),
+        iconModifier = Modifier.editorSharedIcon(rememberEditorIconTransition(personalityId)),
     )
 }
 
-/** The stateless editor, for previews and tests. */
+/**
+ * The stateless editor, for previews and tests. [iconModifier] goes on the tile of the chosen icon, for example
+ * to share it with the personality's card as its own element.
+ */
 @Composable
 fun PersonalityEditorContent(
     state: PersonalityEditorUiState,
     actions: PersonalityEditorActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
 ) {
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
@@ -149,6 +156,7 @@ fun PersonalityEditorContent(
             EditorForm(
                 state = state,
                 actions = actions,
+                iconModifier = iconModifier,
                 onMoreIcons = { iconSheetOpen = true },
                 onReset = { confirmReset = true },
                 modifier = Modifier
@@ -200,6 +208,7 @@ fun PersonalityEditorContent(
 private fun EditorForm(
     state: PersonalityEditorUiState,
     actions: PersonalityEditorActions,
+    iconModifier: Modifier,
     onMoreIcons: () -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
@@ -228,7 +237,13 @@ private fun EditorForm(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
             )
         }
-        IconPickerRow(icon = draft.icon, savedIcon = state.baseline.icon, onIconChange = actions::setIcon, onMoreIcons = onMoreIcons)
+        IconPickerRow(
+            icon = draft.icon,
+            savedIcon = state.baseline.icon,
+            onIconChange = actions::setIcon,
+            onMoreIcons = onMoreIcons,
+            selectedIconModifier = iconModifier,
+        )
         Column(verticalArrangement = Arrangement.spacedBy(RewriteDimens.space4)) {
             val nameError = nameTouched && !draft.nameValid
             RewriteTextField(
