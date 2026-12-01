@@ -11,13 +11,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sanjeevnode.droid_rewrite.RewriteApplication
 import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
+import com.sanjeevnode.droid_rewrite.domain.text.RewriteLimits
 import com.sanjeevnode.droid_rewrite.presentation.main.MainActivity
 import com.sanjeevnode.droid_rewrite.presentation.navigation.MainIntentExtras
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * The product's entry point: "Rewrite" in Android's text-selection menu (PROCESS_TEXT), the share sheet (SEND)
@@ -27,7 +31,8 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
  * Replace returns the result with `RESULT_OK` and `EXTRA_PROCESS_TEXT`; every other way out returns `RESULT_CANCELED`.
  * A selection from a caller that did not ask for a result is read-only (see [RewriteRequest.forCaller]).
  * The clipboard is read once the window has focus, because Android 10+ only lets the focused app read it; a clip
- * marked private (a password) is not read at all, and a copied image or file has no text to rewrite.
+ * marked private (a password) is not read at all, and a copied image or file has no text to rewrite. Text behind a
+ * copied link is read off the main thread.
  */
 class RewriteActivity : ComponentActivity() {
 
@@ -42,6 +47,9 @@ class RewriteActivity : ComponentActivity() {
     }
 
     private lateinit var request: RewriteRequest
+
+    /** Reading the text behind a copied link, once started. */
+    private var clipboardRead: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -70,9 +78,19 @@ class RewriteActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && request.needsClipboard && !viewModel.isStarted && viewModel.closing == null) {
-            // A copied password must not reach the provider: a private clip is not even read.
-            viewModel.start(if (clipboardIsPrivate()) request.withPrivateClip() else request.withText(clipboardTextToRewrite()))
+        if (!hasFocus || !request.needsClipboard || viewModel.isStarted || viewModel.closing != null || clipboardRead != null) return
+        // A copied password must not reach the provider: a private clip is not even read.
+        if (clipboardIsPrivate()) {
+            viewModel.start(request.withPrivateClip())
+            return
+        }
+        when (val clip = clipboardText()) {
+            is ClipboardText.Inline -> viewModel.start(request.withText(clip.text))
+            // A copied text document is read off the main thread, capped just past what one rewrite takes.
+            is ClipboardText.Linked -> clipboardRead = lifecycleScope.launch {
+                viewModel.start(request.withText(readLinkedText(clip.uri, RewriteLimits.MAX_INPUT_CHARS)))
+            }
+            null -> viewModel.start(request.withText(null))
         }
     }
 
