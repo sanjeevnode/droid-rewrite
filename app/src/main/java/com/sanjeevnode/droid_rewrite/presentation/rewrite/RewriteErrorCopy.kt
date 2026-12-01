@@ -71,11 +71,19 @@ object RewriteErrorCopy {
         return listOf(summary, detail.orEmpty()).filter { it.isNotBlank() }.joinToString("\n").ifBlank { null }
     }
 
-    /** The provider's message without the user's text (if it was echoed back), trimmed to [MAX_DETAIL_LENGTH]. */
+    /**
+     * The provider's message without the user's text (if it was echoed back), trimmed to [MAX_DETAIL_LENGTH].
+     * Whitespace is collapsed on both sides first: the data layer already collapses it in the message, so a
+     * multi-line selection would otherwise never match its echo.
+     */
     private fun clean(detail: String, userText: String?): String {
-        var cleaned = detail.trim()
-        val echo = userText?.trim()
+        var cleaned = detail.collapseWhitespace()
+        val echo = userText?.collapseWhitespace()
         if (echo != null && echo.length >= MIN_REDACT_LENGTH) cleaned = cleaned.replace(echo, REDACTED)
         return if (cleaned.length <= MAX_DETAIL_LENGTH) cleaned else cleaned.take(MAX_DETAIL_LENGTH - 1).trimEnd() + "…"
     }
+
+    private fun String.collapseWhitespace(): String = WHITESPACE.replace(this, " ").trim()
+
+    private val WHITESPACE = Regex("""\s+""")
 }

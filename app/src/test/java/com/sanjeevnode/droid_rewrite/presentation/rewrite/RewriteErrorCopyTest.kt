@@ -99,6 +99,18 @@ class RewriteErrorCopyTest {
     }
 
     @Test
+    fun detailsDropAMultiLineTextEchoedWithCollapsedWhitespace() {
+        val text = "Hi team,\n\nplease  send the\treport by Friday.\n"
+        // RemoteErrorMapper.cleanDetail collapses whitespace in the provider's message.
+        val echoed = RewriteError.BadRequest(Provider.OPENAI, "Could not process: Hi team, please send the report by Friday.", 400)
+
+        val details = RewriteErrorCopy.of(echoed, model = "gpt-x", userText = text).details.orEmpty()
+
+        assertFalse(details, details.contains("send the report"))
+        assertEquals("HTTP 400 · gpt-x\nCould not process: [your text]", details)
+    }
+
+    @Test
     fun otherFailuresGetGenericCopyWithoutDetails() {
         val copy = RewriteErrorCopy.of(IllegalStateException("secret internals"))
         assertEquals("Something went wrong", copy.title.resolve(resources))
