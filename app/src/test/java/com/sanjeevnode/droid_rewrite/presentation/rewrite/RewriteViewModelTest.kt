@@ -1,0 +1,448 @@
+package com.sanjeevnode.droid_rewrite.presentation.rewrite
+
+import com.sanjeevnode.droid_rewrite.R
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeApiKeyRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeHistoryRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeModelRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakePersonalityRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeRewriteRepository
+import com.sanjeevnode.droid_rewrite.domain.fakes.FakeSettingsRepository
+import com.sanjeevnode.droid_rewrite.domain.model.AppSettings
+import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
+import com.sanjeevnode.droid_rewrite.domain.model.Provider
+import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.text.WordDiff
+import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteTextUseCase
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import kotlin.coroutines.cancellation.CancellationException
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RewriteViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    private val shorter = DefaultPersonalities.starters.first { it.id == "starter-shorter" }
+    private val professional = DefaultPersonalities.starters.first { it.id == "starter-professional" }
+
+    private val settings = FakeSettingsRepository(
+        AppSettings(activeProvider = Provider.GEMINI, selectedModels = mapOf(Provider.GEMINI to MODEL)),
+    )
+    private val personalities = FakePersonalityRepository()
+    private val keys = FakeApiKeyRepository(mapOf(Provider.GEMINI to "gemini-key"))
+    private val rewrite = FakeRewriteRepository(listOf("Hello", " world."))
+    private val useCase = RewriteTextUseCase(
+        settings = settings,
+        personalities = personalities,
+        apiKeys = keys,
+        models = FakeModelRepository(),
+        rewrite = rewrite,
+        history = FakeHistoryRepository(),
+    )
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel() = RewriteViewModel(useCase, settings, personalities, diffDispatcher = dispatcher)
+
+    private fun TestScope.effectsOf(viewModel: RewriteViewModel): List<RewriteEffect> {
+        val effects = mutableListOf<RewriteEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.effects.toList(effects) }
+        return effects
+    }
+
+    /** A stream that sends [first] and then waits until it is cancelled, recording the cancellation. */
+    private class HangingStream(private val first: String? = null) {
+        var cancelled = false
+            private set
+
+        fun flow(): Flow<String> = flow {
+            try {
+                first?.let { emit(it) }
+                awaitCancellation()
+            } catch (cancellation: CancellationException) {
+                cancelled = true
+                throw cancellation
+            }
+        }
+    }
+
+    private fun editable(text: String = ORIGINAL) = RewriteRequest(RewriteSource.Selection, text, readOnly = false)
+
+    @Test
+    fun loadingShowsTheModelAndPersonalityOnceTheRequestStarts() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        rewrite.stream = { flow { gate.await() } }
+        val viewModel = viewModel()
+
+        viewModel.start(editable())
+        runCurrent()
+
+        val loading = viewModel.state.value as RewriteUiState.Loading
+        assertEquals(ORIGINAL, loading.original)
+        assertEquals(DefaultPersonalities.plainEnglish, loading.personality)
+        assertEquals("Gemini 3.5 Flash", loading.modelDisplayName)
+        assertTrue(loading.editable)
+        gate.complete(Unit)
+    }
+
+    @Test
+    fun happyPathStreamsThenCompletes() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        rewrite.stream = {
+            flow {
+                emit("Hello")
+                gate.await()
+                emit(" world.")
+            }
+        }
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+
+        viewModel.start(editable())
+        runCurrent()
+        val streaming = viewModel.state.value as RewriteUiState.Result
+        assertEquals("Hello", streaming.text)
+        assertTrue(streaming.streaming)
+        assertTrue(effects.isEmpty())
+
+        gate.complete(Unit)
+        runCurrent()
+        val result = viewModel.state.value as RewriteUiState.Result
+        assertEquals("Hello world.", result.text)
+        assertFalse(result.streaming)
+        assertEquals(MODEL, result.modelId)
+        assertEquals(DefaultPersonalities.plainEnglish, result.personality)
+        assertTrue(result.editable)
+        assertFalse(result.showReadOnlyNote)
+        assertEquals(listOf(RewriteEffect.Succeeded), effects)
+        assertEquals(ORIGINAL, rewrite.requests.single().text)
+    }
+
+    @Test
+    fun askEachTimeShowsThePickerFirstAndRewritesWithThePick() = runTest {
+        settings.update { it.copy(askEachTime = true, activePersonalityId = professional.id) }
+        val viewModel = viewModel()
+
+        viewModel.start(editable())
+        advanceUntilIdle()
+        val picking = viewModel.state.value as RewriteUiState.Picking
+        assertEquals(DefaultPersonalities.initial, picking.personalities)
+        assertEquals(professional.id, picking.activeId)
+        assertTrue(rewrite.requests.isEmpty())
+
+        viewModel.pick(shorter.id)
+        advanceUntilIdle()
+        val result = viewModel.state.value as RewriteUiState.Result
+        assertEquals(shorter, result.personality)
+        assertEquals(shorter.prompt, rewrite.requests.single().systemPrompt)
+    }
+
+    @Test
+    fun retryCancelsTheRunningRequestAndRunsAgain() = runTest {
+        val first = HangingStream("Hel")
+        rewrite.stream = first::flow
+        val viewModel = viewModel()
+        viewModel.start(editable())
+        runCurrent()
+        assertTrue((viewModel.state.value as RewriteUiState.Result).streaming)
+
+        rewrite.stream = null
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertTrue(first.cancelled)
+        assertEquals(2, rewrite.requests.size)
+        assertEquals("Hello world.", (viewModel.state.value as RewriteUiState.Result).text)
+        assertEquals(DefaultPersonalities.plainEnglish.prompt, rewrite.requests.last().systemPrompt)
+    }
+
+    @Test
+    fun retryAfterAnErrorRunsAgain() = runTest {
+        rewrite.failure = RewriteError.Network(Provider.GEMINI, "Could not connect to the server.")
+        val viewModel = viewModel()
+        viewModel.start(editable())
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value is RewriteUiState.Error)
+
+        rewrite.failure = null
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertEquals("Hello world.", (viewModel.state.value as RewriteUiState.Result).text)
+    }
+
+    @Test
+    fun switchingPersonalityCancelsAndRerunsWithTheNewOne() = runTest {
+        val first = HangingStream()
+        rewrite.stream = first::flow
+        val viewModel = viewModel()
+        viewModel.start(editable())
+        runCurrent()
+
+        rewrite.stream = null
+        viewModel.switchPersonality(shorter.id)
+        runCurrent()
+        assertTrue(first.cancelled)
+        advanceUntilIdle()
+
+        val result = viewModel.state.value as RewriteUiState.Result
+        assertEquals(shorter, result.personality)
+        assertEquals(shorter.prompt, rewrite.requests.last().systemPrompt)
+
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(shorter.prompt, rewrite.requests.last().systemPrompt)
+    }
+
+    @Test
+    fun replaceFinishesWithTheResult() = runTest {
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        viewModel.replace()
+        viewModel.replace()
+
+        assertEquals(listOf(RewriteEffect.Succeeded, RewriteEffect.Finish("Hello world.")), effects)
+    }
+
+    @Test
+    fun replaceWaitsForTheCompleteText() = runTest {
+        rewrite.stream = HangingStream("Hel")::flow
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+        viewModel.start(editable())
+        runCurrent()
+
+        viewModel.replace()
+        viewModel.copy()
+
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
+    fun autoReplaceFinishesAsSoonAsTheResultIsComplete() = runTest {
+        settings.update { it.copy(autoReplace = true) }
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        assertEquals(listOf(RewriteEffect.Finish("Hello world.")), effects)
+    }
+
+    @Test
+    fun readOnlySourcesNeverReplace() = runTest {
+        settings.update { it.copy(autoReplace = true) }
+        val requests = listOf(
+            RewriteRequest(RewriteSource.Selection, ORIGINAL, readOnly = true),
+            RewriteRequest(RewriteSource.Share, ORIGINAL, readOnly = true),
+            RewriteRequest(RewriteSource.Clipboard, ORIGINAL, readOnly = true),
+        )
+        for (request in requests) {
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+            viewModel.start(request)
+            advanceUntilIdle()
+
+            viewModel.replace()
+
+            val result = viewModel.state.value as RewriteUiState.Result
+            assertFalse(result.editable)
+            assertEquals(request.source == RewriteSource.Selection, result.showReadOnlyNote)
+            assertEquals(listOf(RewriteEffect.Succeeded), effects)
+        }
+    }
+
+    @Test
+    fun dismissCancelsTheRequestInFlight() = runTest {
+        val stream = HangingStream("Hel")
+        rewrite.stream = stream::flow
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+        viewModel.start(editable())
+        runCurrent()
+
+        viewModel.dismiss()
+        runCurrent()
+
+        assertTrue(stream.cancelled)
+        assertEquals(listOf(RewriteEffect.Finish(null)), effects)
+
+        viewModel.retry()
+        viewModel.dismiss()
+        runCurrent()
+        assertEquals(1, rewrite.requests.size)
+        assertEquals(1, effects.size)
+    }
+
+    @Test
+    fun blankInputIsEmptyAndSendsNothing() = runTest {
+        for (request in listOf(editable("   \n"), RewriteRequest(RewriteSource.Clipboard, null, readOnly = true).withText(null))) {
+            val viewModel = viewModel()
+            viewModel.start(request)
+            advanceUntilIdle()
+
+            assertEquals(RewriteUiState.Empty(request.source), viewModel.state.value)
+        }
+        assertTrue(rewrite.requests.isEmpty())
+    }
+
+    @Test
+    fun startIsIgnoredAfterTheFirstCall() = runTest {
+        val viewModel = viewModel()
+        assertFalse(viewModel.isStarted)
+        assertEquals(RewriteUiState.Waiting, viewModel.state.value)
+
+        viewModel.start(editable())
+        viewModel.start(editable("Something else"))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.isStarted)
+        assertEquals(listOf(ORIGINAL), rewrite.requests.map { it.text })
+    }
+
+    @Test
+    fun errorsBecomeCopyWithDetailsAndARejectEffect() = runTest {
+        rewrite.deltas = emptyList()
+        rewrite.failure = RewriteError.Overloaded(Provider.GEMINI, MODEL, "The model is overloaded.", 503)
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        val error = viewModel.state.value as RewriteUiState.Error
+        assertEquals(UiText.Res(R.string.rewrite_error_overloaded_title, listOf("Gemini")), error.copy.title)
+        assertEquals("HTTP 503 · $MODEL\nThe model is overloaded.", error.copy.details)
+        assertEquals(DefaultPersonalities.plainEnglish, error.personality)
+        assertEquals(listOf(RewriteEffect.Failed), effects)
+    }
+
+    @Test
+    fun aMissingKeyOffersSettings() = runTest {
+        keys.setKey(Provider.GEMINI, null)
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+
+        viewModel.start(editable())
+        advanceUntilIdle()
+        val error = viewModel.state.value as RewriteUiState.Error
+        assertEquals(UiText.Res(R.string.rewrite_error_missing_key_title, listOf("Gemini")), error.copy.title)
+        assertNull(error.copy.details)
+
+        viewModel.openSettings()
+        viewModel.dismiss()
+        assertEquals(listOf(RewriteEffect.Failed, RewriteEffect.OpenSettings), effects)
+    }
+
+    @Test
+    fun detailsNeverContainTheUsersText() = runTest {
+        rewrite.deltas = emptyList()
+        rewrite.failure = RewriteError.BadRequest(Provider.GEMINI, "Cannot process: $ORIGINAL", 400)
+        val viewModel = viewModel()
+
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        val details = (viewModel.state.value as RewriteUiState.Error).copy.details.orEmpty()
+        assertFalse(details.contains(ORIGINAL))
+        assertFalse(details.contains("gemini-key"))
+        assertTrue(details.startsWith("HTTP 400 · $MODEL"))
+    }
+
+    @Test
+    fun compareComputesTheWordDiff() = runTest {
+        val viewModel = viewModel()
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        viewModel.toggleCompare()
+        val compared = viewModel.state.value as RewriteUiState.Result
+        assertTrue(compared.compare)
+        assertEquals(WordDiff.diff(ORIGINAL, "Hello world."), compared.diff)
+
+        viewModel.toggleCompare()
+        assertFalse((viewModel.state.value as RewriteUiState.Result).compare)
+    }
+
+    @Test
+    fun compareOfLongTextIsComputedOnTheDiffDispatcher() = runTest {
+        val long = List(RewriteViewModel.LONG_TEXT_CHARS / 4) { "word" }.joinToString(" ")
+        rewrite.deltas = listOf(long.uppercase())
+        val viewModel = viewModel()
+        viewModel.start(editable(long))
+        advanceUntilIdle()
+
+        viewModel.toggleCompare()
+        val pending = viewModel.state.value as RewriteUiState.Result
+        assertTrue(pending.compare)
+        assertNull(pending.diff)
+
+        advanceUntilIdle()
+        assertEquals(WordDiff.diff(long, long.uppercase()), (viewModel.state.value as RewriteUiState.Result).diff)
+    }
+
+    @Test
+    fun copyAndShareSendTheResult() = runTest {
+        val viewModel = viewModel()
+        val effects = effectsOf(viewModel)
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        viewModel.copy()
+        viewModel.share()
+
+        assertEquals(
+            listOf(RewriteEffect.Succeeded, RewriteEffect.Copy("Hello world."), RewriteEffect.Share("Hello world.")),
+            effects,
+        )
+    }
+
+    @Test
+    fun copiedConfirmationLastsTwoSeconds() = runTest {
+        val viewModel = viewModel()
+        viewModel.start(editable())
+        advanceUntilIdle()
+
+        viewModel.showCopied()
+        assertTrue((viewModel.state.value as RewriteUiState.Result).copied)
+
+        advanceTimeBy(RewriteViewModel.COPIED_MILLIS - 1)
+        assertTrue((viewModel.state.value as RewriteUiState.Result).copied)
+        advanceTimeBy(2)
+        assertFalse((viewModel.state.value as RewriteUiState.Result).copied)
+    }
+
+    private companion object {
+        const val MODEL = "gemini-3.5-flash"
+        const val ORIGINAL = "hey can u send me the report by tmrw"
+    }
+}
