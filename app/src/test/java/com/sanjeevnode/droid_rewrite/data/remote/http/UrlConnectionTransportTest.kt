@@ -47,7 +47,7 @@ class UrlConnectionTransportTest {
     fun getSendsTheHeadersAndReturnsTheUtf8Body() = runBlocking {
         val server = serve { socket -> socket.respond(200, "{\"text\":\"héllo ✓\"}") }
 
-        val response = transport.get("${server.url}/models?pageSize=1000", mapOf("x-goog-api-key" to "secret"), 5_000)
+        val response = transport.get("${server.url}/models?pageSize=1000", mapOf("x-goog-api-key" to "secret"), REQUEST_TIMEOUT_MILLIS)
 
         assertEquals(200, response.status)
         assertEquals("{\"text\":\"héllo ✓\"}", response.body)
@@ -60,7 +60,7 @@ class UrlConnectionTransportTest {
     fun getReturnsTheErrorBodyForAnErrorStatus() = runBlocking {
         val server = serve { socket -> socket.respond(404, "{\"error\":{\"message\":\"gone\"}}") }
 
-        val response = transport.get(server.url, emptyMap(), 5_000)
+        val response = transport.get(server.url, emptyMap(), REQUEST_TIMEOUT_MILLIS)
 
         assertEquals(404, response.status)
         assertEquals("{\"error\":{\"message\":\"gone\"}}", response.body)
@@ -70,7 +70,7 @@ class UrlConnectionTransportTest {
     fun postStreamSendsJsonAndStreamsTheBodyLineByLine() = runBlocking {
         val server = serve { socket -> socket.respondStream("data: a\n\ndata: ü\r\n\r\n") }
 
-        val response = transport.postStream("${server.url}/v1/messages", mapOf("x-api-key" to "k"), "{\"text\":\"héllo ✓\"}", 5_000)
+        val response = transport.postStream("${server.url}/v1/messages", mapOf("x-api-key" to "k"), "{\"text\":\"héllo ✓\"}", REQUEST_TIMEOUT_MILLIS)
 
         assertEquals(200, response.status)
         assertNull(response.errorBody)
@@ -91,7 +91,7 @@ class UrlConnectionTransportTest {
     fun postStreamReturnsTheErrorBodyForAnErrorStatus() = runBlocking {
         val server = serve { socket -> socket.respond(400, "{\"error\":{\"message\":\"API key not valid\"}}") }
 
-        val response = transport.postStream(server.url, emptyMap(), "{}", 5_000)
+        val response = transport.postStream(server.url, emptyMap(), "{}", REQUEST_TIMEOUT_MILLIS)
 
         assertEquals(400, response.status)
         assertEquals("{\"error\":{\"message\":\"API key not valid\"}}", response.errorBody)
@@ -125,9 +125,9 @@ class UrlConnectionTransportTest {
         delay(200)
         pending.cancel()
 
-        withTimeout(5_000) { pending.join() }
+        withTimeout(WAIT_SECONDS * 1_000) { pending.join() }
         assertTrue(pending.isCancelled)
-        assertTrue("The server should see the connection close", server.clientClosed.await(5, TimeUnit.SECONDS))
+        assertTrue("The server should see the connection close", server.clientClosed.await(WAIT_SECONDS, TimeUnit.SECONDS))
     }
 
     @Test
@@ -139,9 +139,9 @@ class UrlConnectionTransportTest {
         delay(200)
         pending.cancel()
 
-        withTimeout(5_000) { pending.join() }
+        withTimeout(WAIT_SECONDS * 1_000) { pending.join() }
         assertTrue(pending.isCancelled)
-        assertTrue("The server should see the connection close", server.clientClosed.await(5, TimeUnit.SECONDS))
+        assertTrue("The server should see the connection close", server.clientClosed.await(WAIT_SECONDS, TimeUnit.SECONDS))
     }
 
     @Test
@@ -154,13 +154,13 @@ class UrlConnectionTransportTest {
         // Start the caller: it sends the request and waits while the I/O dispatcher reads the response.
         tasks.take().run()
         // The next task hands the open response back to the caller. Cancel the caller before it runs.
-        val handBack = checkNotNull(tasks.poll(5, TimeUnit.SECONDS)) { "The response never arrived" }
+        val handBack = checkNotNull(tasks.poll(WAIT_SECONDS, TimeUnit.SECONDS)) { "The response never arrived" }
         job.cancel()
         handBack.run()
         while (true) tasks.poll(200, TimeUnit.MILLISECONDS)?.run() ?: break
 
         assertTrue(job.isCancelled)
-        assertTrue("The server should see the connection close", server.clientClosed.await(5, TimeUnit.SECONDS))
+        assertTrue("The server should see the connection close", server.clientClosed.await(WAIT_SECONDS, TimeUnit.SECONDS))
     }
 
     @Test
@@ -209,7 +209,7 @@ class UrlConnectionTransportTest {
             }
         }
 
-        fun request(): RecordedRequest = recorded.get(5, TimeUnit.SECONDS)
+        fun request(): RecordedRequest = recorded.get(WAIT_SECONDS, TimeUnit.SECONDS)
 
         /** Blocks until the client closes the connection (a read returns end of stream or fails). */
         fun awaitClientClose(socket: Socket) {
@@ -268,5 +268,11 @@ class UrlConnectionTransportTest {
             }
             return RecordedRequest(lines.first(), headers, String(body, Charsets.UTF_8))
         }
+    }
+
+    private companion object {
+        /** Generous waits: they only run out when something is broken, and busy CI machines can be slow. */
+        const val WAIT_SECONDS = 30L
+        const val REQUEST_TIMEOUT_MILLIS = 30_000
     }
 }
