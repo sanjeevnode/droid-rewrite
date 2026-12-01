@@ -59,8 +59,8 @@ class HomeViewModel(
 ) : ViewModel(), HomeActions {
 
     private data class LocalState(
-        val refreshingProvider: Provider? = null,
-        val modelLoadError: ModelLoadError? = null,
+        val refreshingProviders: Set<Provider> = emptySet(),
+        val modelLoadErrors: Map<Provider, ModelLoadError> = emptyMap(),
         val expandedHistoryId: String? = null,
         val playgroundText: String = "",
     )
@@ -98,8 +98,8 @@ class HomeViewModel(
             configuredProviders = data.keys,
             modelsByProvider = data.models,
             selectedModels = data.settings.selectedModels,
-            refreshingProvider = localState.refreshingProvider,
-            modelLoadError = localState.modelLoadError,
+            refreshingProviders = localState.refreshingProviders,
+            modelLoadErrors = localState.modelLoadErrors,
             personalities = data.personalities,
             activePersonalityId = data.setup.personality.id,
             historyEnabled = data.settings.historyEnabled,
@@ -117,9 +117,10 @@ class HomeViewModel(
         write { settings.update { it.copy(selectedModels = it.selectedModels + (provider to model)) } }
     }
 
+    /** Reloads [provider]'s model list. One reload per provider at a time; another provider's never waits for it. */
     override fun refreshModels(provider: Provider) {
-        if (local.value.refreshingProvider != null) return
-        local.update { it.copy(refreshingProvider = provider, modelLoadError = null) }
+        if (provider in local.value.refreshingProviders) return
+        local.update { it.copy(refreshingProviders = it.refreshingProviders + provider, modelLoadErrors = it.modelLoadErrors - provider) }
         viewModelScope.launch {
             val failure = try {
                 refreshModelsUseCase(provider)
@@ -131,7 +132,12 @@ class HomeViewModel(
             } catch (_: Exception) {
                 ModelLoadError(provider, null)
             }
-            local.update { it.copy(refreshingProvider = null, modelLoadError = failure) }
+            local.update { now ->
+                now.copy(
+                    refreshingProviders = now.refreshingProviders - provider,
+                    modelLoadErrors = if (failure != null) now.modelLoadErrors + (provider to failure) else now.modelLoadErrors - provider,
+                )
+            }
         }
     }
 

@@ -14,6 +14,11 @@ class PerCallGatedModelRepository(private val delegate: FakeModelRepository) : M
         gate(index).complete(Unit)
     }
 
+    /** Makes the refresh started [index]th (from 0) fail with [failure]. */
+    fun fail(index: Int, failure: Throwable) {
+        gate(index).completeExceptionally(failure)
+    }
+
     private fun gate(index: Int): CompletableDeferred<Unit> {
         while (gates.size <= index) gates += CompletableDeferred<Unit>()
         return gates[index]

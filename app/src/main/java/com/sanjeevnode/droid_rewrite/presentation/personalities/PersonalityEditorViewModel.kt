@@ -50,8 +50,10 @@ data class PersonalityEditorUiState(
     /** The draft as last loaded or saved, to tell whether there are unsaved changes. */
     val baseline: EditorDraft = EditorDraft(),
     val modelsByProvider: Map<Provider, List<String>> = emptyMap(),
-    val modelsLoading: Boolean = false,
-    val modelLoadError: ModelLoadFailure? = null,
+    /** The providers whose model list is being loaded. */
+    val loadingModels: Set<Provider> = emptySet(),
+    /** Why each provider's last model-list load failed. */
+    val modelLoadErrors: Map<Provider, ModelLoadFailure> = emptyMap(),
     val test: SampleTest = SampleTest.Idle,
     val saving: Boolean = false,
     /** True when the last save or reset could not be written; cleared by the next edit or attempt. */
@@ -60,6 +62,12 @@ data class PersonalityEditorUiState(
     val hasChanges: Boolean get() = !loading && draft != baseline
     val canSave: Boolean get() = !loading && !saving && draft.isValid
     val canTest: Boolean get() = !loading && draft.promptValid && test !is SampleTest.Running
+
+    /** True while the override provider's model list is loading. */
+    val modelsLoading: Boolean get() = draft.providerOverride in loadingModels
+
+    /** Why the override provider's last model-list load failed; another provider's failure is never shown here. */
+    val modelLoadError: ModelLoadFailure? get() = draft.providerOverride?.let { modelLoadErrors[it] }
 
     /** The cached models of the override provider (empty without one). */
     val models: List<String> get() = draft.providerOverride?.let { modelsByProvider[it] }.orEmpty()
@@ -157,7 +165,6 @@ class PersonalityEditorViewModel(
         if (provider == current.draft.providerOverride) return
         // The model belongs to the provider, so it is cleared with it. The user picks the new one (the app only
         // suggests); without a cached list for the new provider, it is loaded so there is something to pick.
-        state.update { it.copy(modelLoadError = null) }
         editDraft { it.copy(providerOverride = provider, modelOverride = null) }
         if (provider != null && current.modelsByProvider[provider].isNullOrEmpty()) refreshModels()
     }
@@ -167,10 +174,14 @@ class PersonalityEditorViewModel(
         editDraft { it.copy(modelOverride = model) }
     }
 
+    /**
+     * Loads the override provider's model list. Loads are tracked per provider: switching provider while one runs
+     * starts the new provider's own load, and each result (or failure) stays with the provider it was for.
+     */
     override fun refreshModels() {
         val provider = state.value.draft.providerOverride ?: return
-        if (state.value.modelsLoading) return
-        state.update { it.copy(modelsLoading = true, modelLoadError = null) }
+        if (provider in state.value.loadingModels) return
+        state.update { it.copy(loadingModels = it.loadingModels + provider, modelLoadErrors = it.modelLoadErrors - provider) }
         viewModelScope.launch {
             val failure = try {
                 refreshModelsUseCase(provider)
@@ -182,7 +193,12 @@ class PersonalityEditorViewModel(
             } catch (_: Exception) {
                 ModelLoadFailure(null)
             }
-            state.update { it.copy(modelsLoading = false, modelLoadError = failure) }
+            state.update { now ->
+                now.copy(
+                    loadingModels = now.loadingModels - provider,
+                    modelLoadErrors = if (failure != null) now.modelLoadErrors + (provider to failure) else now.modelLoadErrors - provider,
+                )
+            }
         }
     }
 

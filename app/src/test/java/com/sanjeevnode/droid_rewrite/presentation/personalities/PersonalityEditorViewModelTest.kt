@@ -11,9 +11,11 @@ import com.sanjeevnode.droid_rewrite.domain.model.DefaultPersonalities
 import com.sanjeevnode.droid_rewrite.domain.model.Personality
 import com.sanjeevnode.droid_rewrite.domain.model.Provider
 import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
+import com.sanjeevnode.droid_rewrite.domain.repository.ModelRepository
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RewriteTextUseCase
 import com.sanjeevnode.droid_rewrite.presentation.main.MainDispatcherRule
+import com.sanjeevnode.droid_rewrite.presentation.settings.PerCallGatedModelRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -34,11 +36,15 @@ class PersonalityEditorViewModelTest {
     private val rewrite = FakeRewriteRepository()
     private val history = FakeHistoryRepository()
 
-    private fun editor(id: String?, savedState: SavedStateHandle = SavedStateHandle()) = PersonalityEditorViewModel(
+    private fun editor(
+        id: String?,
+        savedState: SavedStateHandle = SavedStateHandle(),
+        modelRepository: ModelRepository = models,
+    ) = PersonalityEditorViewModel(
         personalityId = id,
         personalities = personalities,
-        models = models,
-        refreshModelsUseCase = RefreshModelsUseCase(keys, models),
+        models = modelRepository,
+        refreshModelsUseCase = RefreshModelsUseCase(keys, modelRepository),
         rewriteText = RewriteTextUseCase(settings, personalities, keys, rewrite, history),
         savedState = savedState,
         newId = { "new-id" },
@@ -252,6 +258,29 @@ class PersonalityEditorViewModelTest {
         assertEquals(listOf(Provider.GEMINI to "key"), models.refreshes)
         assertEquals(listOf("gemini-3.8-flash"), vm.uiState.value.models)
         assertNull(vm.uiState.value.draft.modelOverride)
+    }
+
+    @Test
+    fun switchingProviderWhileAListLoadsLoadsTheNewOneAndKeepsEachFailureWithItsProvider() = runTest {
+        keys.setKey(Provider.OPENAI, "sk-key")
+        keys.setKey(Provider.ANTHROPIC, "sk-ant-key")
+        models.remote = mapOf(Provider.ANTHROPIC to listOf("claude-haiku-5-5"))
+        val gated = PerCallGatedModelRepository(models)
+        val vm = editor("starter-friendly", modelRepository = gated)
+
+        vm.setProvider(Provider.OPENAI)
+        vm.setProvider(Provider.ANTHROPIC)
+        assertTrue(vm.uiState.value.modelsLoading)
+
+        gated.open(1)
+        gated.fail(0, RewriteError.Network(Provider.OPENAI, "reset"))
+
+        val state = vm.uiState.value
+        assertEquals(listOf("claude-haiku-5-5"), state.models)
+        assertFalse(state.modelsLoading)
+        // OpenAI's failure belongs to OpenAI: it is not shown under Anthropic's list.
+        assertNull(state.modelLoadError)
+        assertEquals(ModelLoadFailure(RewriteError.Network(Provider.OPENAI, "reset")), state.modelLoadErrors[Provider.OPENAI])
     }
 
     @Test

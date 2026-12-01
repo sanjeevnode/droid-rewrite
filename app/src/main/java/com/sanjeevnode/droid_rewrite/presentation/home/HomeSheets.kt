@@ -57,7 +57,7 @@ internal fun ProviderSheet(
     val provider = state.activeProvider
     val hasKey = state.hasKey(provider)
     val models = state.modelsFor(provider)
-    val refreshing = state.refreshingProvider != null
+    val refreshing = state.isRefreshing(provider)
     val failed = state.modelErrorFor(provider) != null
     // A provider with a key but no list yet loads it as soon as it shows, so there is something to choose from.
     LaunchedEffect(provider, hasKey) {
@@ -102,7 +102,7 @@ internal fun ProviderSheet(
                     models = models,
                     selected = chosen,
                     onSelect = { actions.selectModel(provider, it) },
-                    loading = state.refreshingProvider == provider,
+                    loading = state.isRefreshing(provider),
                     onRefresh = { actions.refreshModels(provider) },
                     error = state.modelErrorFor(provider)?.let { errorCopy(it.error).oneLine },
                     label = stringResource(R.string.home_provider_model_label, provider.displayName),

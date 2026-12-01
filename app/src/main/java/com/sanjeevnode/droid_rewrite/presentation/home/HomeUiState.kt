@@ -19,10 +19,10 @@ data class HomeUiState(
     val configuredProviders: Set<Provider> = emptySet(),
     val modelsByProvider: Map<Provider, List<String>> = emptyMap(),
     val selectedModels: Map<Provider, String> = emptyMap(),
-    /** The provider whose model list is being reloaded, if any. */
-    val refreshingProvider: Provider? = null,
-    /** Why the last model-list reload failed, if it did. */
-    val modelLoadError: ModelLoadError? = null,
+    /** The providers whose model list is being reloaded. */
+    val refreshingProviders: Set<Provider> = emptySet(),
+    /** Why each provider's last model-list reload failed. */
+    val modelLoadErrors: Map<Provider, ModelLoadError> = emptyMap(),
     val personalities: List<Personality> = emptyList(),
     val activePersonalityId: String = DefaultPersonalities.PLAIN_ENGLISH_ID,
     val historyEnabled: Boolean = true,
@@ -67,7 +67,10 @@ data class HomeUiState(
     val needsModel: Boolean get() = setup?.let { it.hasKey && it.model == null } == true
 
     /** The error to show under [provider]'s model list, if its last reload failed. */
-    fun modelErrorFor(provider: Provider): ModelLoadError? = modelLoadError?.takeIf { it.provider == provider }
+    fun modelErrorFor(provider: Provider): ModelLoadError? = modelLoadErrors[provider]
+
+    /** True while [provider]'s model list is being reloaded. */
+    fun isRefreshing(provider: Provider): Boolean = provider in refreshingProviders
 }
 
 /** A failed model-list reload for [provider]. [error] is null for an unexpected failure. */

@@ -225,7 +225,7 @@ private fun SetupSection(
 @Composable
 private fun NeedsModelCallout(state: HomeUiState, provider: Provider, suggested: String?, actions: HomeActions) {
     val models = state.modelsFor(provider)
-    val refreshing = state.refreshingProvider != null
+    val refreshing = state.isRefreshing(provider)
     val failed = state.modelErrorFor(provider) != null
     LaunchedEffect(provider) {
         if (models.isEmpty() && !refreshing && !failed) actions.refreshModels(provider)
@@ -234,7 +234,7 @@ private fun NeedsModelCallout(state: HomeUiState, provider: Provider, suggested:
         provider = provider,
         models = models,
         suggested = suggested ?: state.suggestedModelFor(provider),
-        loading = state.refreshingProvider == provider,
+        loading = state.isRefreshing(provider),
         error = state.modelErrorFor(provider)?.let { errorCopy(it.error).oneLine },
         onSelect = { model -> actions.selectModel(provider, model) },
         onRefresh = { actions.refreshModels(provider) },

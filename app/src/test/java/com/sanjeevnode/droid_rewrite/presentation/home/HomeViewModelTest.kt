@@ -14,6 +14,7 @@ import com.sanjeevnode.droid_rewrite.domain.repository.SettingsRepository
 import com.sanjeevnode.droid_rewrite.domain.usecase.ObserveActiveSetupUseCase
 import com.sanjeevnode.droid_rewrite.domain.usecase.RefreshModelsUseCase
 import com.sanjeevnode.droid_rewrite.presentation.main.MainDispatcherRule
+import com.sanjeevnode.droid_rewrite.presentation.settings.PerCallGatedModelRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -158,8 +159,8 @@ class HomeViewModelTest {
         viewModel.refreshModels(Provider.GEMINI)
 
         assertEquals(listOf("gemini-3.8-flash"), state.modelsFor(Provider.GEMINI))
-        assertNull(state.refreshingProvider)
-        assertNull(state.modelLoadError)
+        assertTrue(state.refreshingProviders.isEmpty())
+        assertTrue(state.modelLoadErrors.isEmpty())
         // Loading the list never picks a model for the user.
         assertNull(settings.current.selectedModels[Provider.GEMINI])
         assertEquals("gemini-3.8-flash", state.suggestedModelFor(Provider.GEMINI))
@@ -176,7 +177,39 @@ class HomeViewModelTest {
         models.failure = RewriteError.Network(Provider.OPENAI, "reset")
         viewModel.refreshModels(Provider.OPENAI)
         assertEquals(RewriteError.Network(Provider.OPENAI, "reset"), state.modelErrorFor(Provider.OPENAI)?.error)
-        assertNull(state.refreshingProvider)
+        assertTrue(state.refreshingProviders.isEmpty())
+    }
+
+    @Test
+    fun aReloadOfOneProviderDoesNotHoldBackAnothers() = runTest {
+        keys.setKey(Provider.GEMINI, "key")
+        keys.setKey(Provider.OPENAI, "sk-key")
+        models.remote = mapOf(Provider.GEMINI to listOf("gemini-3.8-flash"), Provider.OPENAI to listOf("gpt-6.2"))
+        val gated = PerCallGatedModelRepository(models)
+        val home = HomeViewModel(
+            settings = settings,
+            personalities = personalities,
+            history = history,
+            apiKeys = keys,
+            models = gated,
+            observeActiveSetup = ObserveActiveSetupUseCase(settings, personalities, keys, gated),
+            refreshModelsUseCase = RefreshModelsUseCase(keys, gated),
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { home.uiState.collect {} }
+
+        home.refreshModels(Provider.GEMINI)
+        home.refreshModels(Provider.OPENAI)
+        assertTrue(home.uiState.value.isRefreshing(Provider.GEMINI))
+        assertTrue(home.uiState.value.isRefreshing(Provider.OPENAI))
+
+        gated.open(1)
+        gated.fail(0, RewriteError.Network(Provider.GEMINI, "reset"))
+
+        val now = home.uiState.value
+        assertEquals(listOf("gpt-6.2"), now.modelsFor(Provider.OPENAI))
+        assertNull(now.modelErrorFor(Provider.OPENAI))
+        assertEquals(RewriteError.Network(Provider.GEMINI, "reset"), now.modelErrorFor(Provider.GEMINI)?.error)
+        assertTrue(now.refreshingProviders.isEmpty())
     }
 
     @Test
