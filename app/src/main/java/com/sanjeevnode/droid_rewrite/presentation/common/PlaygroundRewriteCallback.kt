@@ -1,11 +1,13 @@
 package com.sanjeevnode.droid_rewrite.presentation.common
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import androidx.core.view.forEach
 import com.sanjeevnode.droid_rewrite.R
 import com.sanjeevnode.droid_rewrite.presentation.rewrite.RewriteActivity
 
@@ -24,8 +26,8 @@ import com.sanjeevnode.droid_rewrite.presentation.rewrite.RewriteActivity
  *
  * Order 1 puts the item after a smart action (Call, Open map: order 0) and before Cut (4). It is an action
  * button (SHOW_AS_ACTION_ALWAYS), not IF_ROOM: the floating toolbar puts action buttons first, in menu order,
- * and always shows its first item; an IF_ROOM item would come after Cut, Copy and Paste and go under ⋮ on a
- * narrow screen. It has no icon: the floating toolbar shows menu items as text. TalkBack reads it by its title,
+ * and always shows its first item; an IF_ROOM item would come after Cut, Copy and Paste and could end up under ⋮
+ * on a narrow screen. It has no icon: the floating toolbar shows menu items as text. TalkBack reads it by its title,
  * the same "Rewrite" label Android shows for the app elsewhere.
  *
  * On Android 8.0 and 8.1, Editor adds PROCESS_TEXT items as IF_ROOM and sometimes skips some of them; our item
@@ -34,6 +36,11 @@ import com.sanjeevnode.droid_rewrite.presentation.rewrite.RewriteActivity
 internal class PlaygroundRewriteCallback(context: Context) : ActionMode.Callback {
     private val rewriteActivity = ComponentName(context, RewriteActivity::class.java)
 
+    /**
+     * Lint prefers IF_ROOM for app bars. This is the text-selection toolbar, where Editor makes Cut, Copy and
+     * Paste action buttons too, and Rewrite must stay out of the overflow (see the class description).
+     */
+    @SuppressLint("AlwaysShowAction")
     override fun onCreateActionMode(mode: ActionMode?, menu: Menu): Boolean {
         if (menu.findItem(R.id.playground_rewrite) == null) {
             menu.add(Menu.NONE, R.id.playground_rewrite, ORDER, R.string.process_text_label)
@@ -44,8 +51,7 @@ internal class PlaygroundRewriteCallback(context: Context) : ActionMode.Callback
     }
 
     override fun onPrepareActionMode(mode: ActionMode?, menu: Menu): Boolean {
-        for (index in 0 until menu.size()) {
-            val item = menu.getItem(index)
+        menu.forEach { item ->
             if (item.itemId != R.id.playground_rewrite && item.opensRewrite()) item.isVisible = false
         }
         return true
