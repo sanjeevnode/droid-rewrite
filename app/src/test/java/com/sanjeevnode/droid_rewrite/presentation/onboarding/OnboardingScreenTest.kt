@@ -32,6 +32,7 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -208,6 +209,21 @@ class OnboardingScreenTest {
         assertNull(field.contentDescription)
         assertEquals("Type or paste some text", field.hint.toString())
         assertEquals(SAMPLE, field.text.toString())
+    }
+
+    @Test
+    fun tryItTapsRewriteHereAndSaysWhereItIsInOtherApps() {
+        showOnboarding()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Try it now").assertIsDisplayed()
+
+        compose.onNodeWithText("Tap Rewrite in the menu.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Don't see Rewrite? In other apps, Rewrite is under ⋮ in the menu. Android decides the order there.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        // Rewrite comes first in the practice field's own selection menu.
+        assertNotNull(editTextsIn(compose.activity.window.decorView).single().customSelectionActionModeCallback)
     }
 
     private fun editTextsIn(view: View): List<EditText> = when (view) {
