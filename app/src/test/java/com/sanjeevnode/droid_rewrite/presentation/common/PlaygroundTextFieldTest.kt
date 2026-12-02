@@ -30,7 +30,8 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The playground is a platform EditText inside Compose. These check what Android's selection menu needs from it:
- * an id (without one, Android lists no PROCESS_TEXT item, Rewrite included) and no saved view state.
+ * an id (without one, Android lists no PROCESS_TEXT item), the callback that puts Rewrite first, no saved view
+ * state, and a Rewrite result replacing the selection.
  */
 @RunWith(RobolectricTestRunner::class)
 class PlaygroundTextFieldTest {
@@ -67,6 +68,7 @@ class PlaygroundTextFieldTest {
         val field = showField()
 
         assertNotEquals(View.NO_ID, field.id)
+        assertTrue(field.customSelectionActionModeCallback is PlaygroundRewriteCallback)
         compose.runOnUiThread { field.setSelection(0, SELECTED.length) }
 
         assertTrue(canProcessText(field))

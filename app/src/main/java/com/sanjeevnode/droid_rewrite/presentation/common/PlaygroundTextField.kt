@@ -23,14 +23,15 @@ import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteDimens
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteShapes
 
 /**
- * A real platform text field (EditText), so Android's own selection menu appears with "Rewrite" in it and
- * PROCESS_TEXT replaces the selection exactly as it does in other apps. Compose text fields do not reliably
- * list other apps' selection items, which is why the playground (Home) and onboarding's "Try it" use this.
+ * A real platform text field (EditText), so Android's own selection menu appears and PROCESS_TEXT replaces the
+ * selection exactly as it does in other apps. Compose text fields do not reliably list other apps' selection
+ * items, which is why the playground (Home) and onboarding's "Try it" use this. [PlaygroundRewriteCallback]
+ * puts "Rewrite" first in the menu, before Cut and Copy; other apps' items stay where Android puts them, under ⋮.
  *
- * The EditText needs a view id: Android lists PROCESS_TEXT items (Rewrite and other apps' items) only for a
- * TextView that has one (`TextView#canProcessText` is false for `View.NO_ID`). The id is generated, not a
- * resource id, because two of these fields can be in one window at once: leaving onboarding from "Try it"
- * shows Home while onboarding animates away. Nothing looks the field up by its id.
+ * The EditText needs a view id: Android adds PROCESS_TEXT items to the selection menu, and to TalkBack's actions
+ * for the field, only for a TextView that has one (`TextView#canProcessText` is false for `View.NO_ID`). The id
+ * is generated, not a resource id, because two of these fields can be in one window at once: leaving onboarding
+ * from "Try it" shows Home while onboarding animates away. Nothing looks the field up by its id.
  *
  * It saves no view state (`isSaveEnabled = false`). With an id, AndroidView would save the EditText's text and
  * restore it into the field it recreates (after process death a new process generates the same ids); the text
@@ -64,6 +65,7 @@ fun PlaygroundTextField(
             EditText(context).apply {
                 id = View.generateViewId()
                 isSaveEnabled = false
+                customSelectionActionModeCallback = PlaygroundRewriteCallback(context)
                 background = null
                 gravity = Gravity.TOP or Gravity.START
                 setPadding(padding, padding, padding, padding)
