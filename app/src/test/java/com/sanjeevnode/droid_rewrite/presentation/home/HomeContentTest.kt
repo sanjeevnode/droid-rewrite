@@ -1,6 +1,10 @@
 package com.sanjeevnode.droid_rewrite.presentation.home
 
 import android.content.Context
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -18,6 +22,7 @@ import com.sanjeevnode.droid_rewrite.domain.model.RewriteError
 import com.sanjeevnode.droid_rewrite.domain.usecase.ActiveSetup
 import com.sanjeevnode.droid_rewrite.presentation.theme.RewriteTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -225,5 +230,26 @@ class HomeContentTest {
     fun loadingShowsNoEmptyState() {
         setHome(HomeUiState())
         compose.onNodeWithText(context.getString(R.string.home_empty_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun thePlaygroundSaysWhereRewriteIsHereAndInOtherApps() {
+        lateinit var root: View
+        compose.setContent {
+            root = LocalView.current.rootView
+            RewriteTheme { HomeContent(readyState, actions, onOpenPersonalities = {}, onOpenSettings = {}) }
+        }
+        compose.waitForIdle()
+
+        val field = editTextsIn(root).single()
+        assertEquals("Type or paste some text. Select it, then tap Rewrite. In other apps, look under More\u00A0options\u00A0(⋮).", field.hint.toString())
+        // Rewrite comes first in this field's selection menu, so the hint can say "tap Rewrite".
+        assertNotNull(field.customSelectionActionModeCallback)
+    }
+
+    private fun editTextsIn(view: View): List<EditText> = when (view) {
+        is EditText -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { editTextsIn(view.getChildAt(it)) }
+        else -> emptyList()
     }
 }

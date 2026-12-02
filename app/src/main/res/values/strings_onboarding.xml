@@ -45,7 +45,7 @@
     <string name="onboarding_try_no_model_an">Rewrite needs an %1$s model first.</string>
     <string name="onboarding_try_choose_model">Choose model</string>
     <string name="onboarding_tip_title">Don\'t see Rewrite?</string>
-    <string name="onboarding_tip_body">Tap ⋮ in the menu. Chrome, Gmail and some phones put extra items there.</string>
+    <string name="onboarding_tip_body">In other apps, Rewrite is under More\u00A0options\u00A0(⋮) in the menu. Android decides the order there.</string>
 
     <!-- Success -->
     <string name="onboarding_success_title">You\'re all set.</string>

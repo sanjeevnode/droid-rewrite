@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "Rewrite" in the selection menu of the app's own text fields (PlaygroundRewriteCallback). -->
+    <item name="playground_rewrite" type="id" />
+</resources>
