@@ -242,7 +242,7 @@ class HomeContentTest {
         compose.waitForIdle()
 
         val field = editTextsIn(root).single()
-        assertEquals("Type or paste some text. Select it, then tap Rewrite. In other apps, look under ⋮.", field.hint.toString())
+        assertEquals("Type or paste some text. Select it, then tap Rewrite. In other apps, look under More\u00A0options\u00A0(⋮).", field.hint.toString())
         // Rewrite comes first in this field's selection menu, so the hint can say "tap Rewrite".
         assertNotNull(field.customSelectionActionModeCallback)
     }

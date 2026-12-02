@@ -33,7 +33,7 @@
 
     <!-- Try it -->
     <string name="home_try_it">Try it</string>
-    <string name="home_playground_hint">Type or paste some text. Select it, then tap Rewrite. In other apps, look under ⋮.</string>
+    <string name="home_playground_hint">Type or paste some text. Select it, then tap Rewrite. In other apps, look under More\u00A0options\u00A0(⋮).</string>
 
     <!-- Recent -->
     <string name="home_recent">Recent</string>

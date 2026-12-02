@@ -219,7 +219,7 @@ class OnboardingScreenTest {
         compose.onNodeWithText("Try it now").assertIsDisplayed()
 
         compose.onNodeWithText("Tap Rewrite in the menu.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Don't see Rewrite? In other apps, Rewrite is under ⋮ in the menu. Android decides the order there.")
+        compose.onNodeWithText("Don't see Rewrite? In other apps, Rewrite is under More\u00A0options\u00A0(⋮) in the menu. Android decides the order there.")
             .performScrollTo()
             .assertIsDisplayed()
         // Rewrite comes first in the practice field's own selection menu.
