@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Release signing values come from local.properties on your computer, and from the environment
+// (GitHub Actions secrets) in CI. Both use the same four names.
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+fun signingValue(name: String): String? = localProperties.getProperty(name) ?: System.getenv(name)
 
 // CI passes -PversionCode=<run number> -PversionName=1.0.<run number>.
 val appVersionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
@@ -23,14 +33,14 @@ android {
     }
 
     signingConfigs {
-        // Release signing comes from the environment (GitHub Actions secrets). Never commit a keystore.
+        // Never commit a keystore. A relative RELEASE_KEYSTORE_PATH starts at the repository root.
         create("release") {
-            val storePath = System.getenv("RELEASE_KEYSTORE_PATH")
+            val storePath = signingValue("RELEASE_KEYSTORE_PATH")
             if (!storePath.isNullOrBlank()) {
-                storeFile = file(storePath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storeFile = rootProject.file(storePath)
+                storePassword = signingValue("KEYSTORE_PASSWORD")
+                keyAlias = signingValue("KEY_ALIAS")
+                keyPassword = signingValue("KEY_PASSWORD")
             }
         }
     }
@@ -40,7 +50,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (!System.getenv("RELEASE_KEYSTORE_PATH").isNullOrBlank()) {
+            if (!signingValue("RELEASE_KEYSTORE_PATH").isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
