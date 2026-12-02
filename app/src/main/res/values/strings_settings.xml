@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the Settings screen (presentation/settings). The key and model error lines are shared with onboarding. -->
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_loading">Loading settings</string>
+    <string name="settings_write_failed">Couldn\'t save that change. Try again.</string>
+    <string name="settings_section_providers">Providers</string>
+    <string name="settings_section_behavior">Behavior</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_about">About</string>
+
+    <!-- Provider cards -->
+    <string name="settings_tag_active">Active</string>
+    <string name="settings_tag_key_saved">Key saved</string>
+    <string name="settings_tag_no_key">No key</string>
+    <string name="settings_show_provider">Show %1$s settings</string>
+    <string name="settings_hide_provider">Hide %1$s settings</string>
+    <string name="settings_key_label">API key</string>
+    <string name="settings_key_helper">Encrypted on this device. Sent only to %1$s.</string>
+    <string name="settings_key_unsaved">Not saved yet. Test the key to save it.</string>
+    <string name="settings_test_key">Test key</string>
+    <string name="settings_remove_key">Remove key</string>
+    <string name="settings_use_provider">Use %1$s</string>
+    <!-- "a" or "an" depends on how the provider name sounds: a Gemini key, an OpenAI key, an Anthropic key. -->
+    <string name="settings_get_key_a">Get a %1$s key</string>
+    <string name="settings_get_key_an">Get an %1$s key</string>
+    <string name="settings_remove_key_title">Remove the %1$s key?</string>
+    <string name="settings_remove_key_body">Rewrite cannot use %1$s until you add a key again.</string>
+    <string name="settings_remove">Remove</string>
+    <string name="settings_cancel">Cancel</string>
+
+    <!-- Behavior -->
+    <string name="settings_ask_each_time">Ask each time</string>
+    <string name="settings_ask_each_time_summary">Pick a personality before each rewrite</string>
+    <string name="settings_auto_replace">Auto-replace</string>
+    <string name="settings_auto_replace_summary">Replace at once, without a preview, in apps where you have tapped Replace before</string>
+    <string name="settings_keep_history">Keep history</string>
+    <string name="settings_keep_history_summary">Last 20 rewrites, encrypted on this device</string>
+    <string name="settings_timeout">Timeout</string>
+    <plurals name="settings_timeout_value">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <string name="settings_clear_history">Clear history</string>
+    <string name="settings_clear_history_empty">History is empty</string>
+    <string name="settings_clear_history_title">Clear history?</string>
+    <string name="settings_clear_history_body">This deletes your saved rewrites from this device. You cannot undo it.</string>
+    <string name="settings_clear">Clear</string>
+
+    <!-- Appearance -->
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_match_wallpaper">Match wallpaper colours</string>
+    <string name="settings_match_wallpaper_summary">Use your wallpaper\'s colours instead of Rewrite\'s</string>
+
+    <!-- About -->
+    <string name="settings_about_rewrite">About Rewrite</string>
+    <string name="settings_version">Version %1$s</string>
+
+    <!-- What went wrong when testing a key or loading models: what happened, then what to do. -->
+    <string name="settings_error_missing_key">Paste your %1$s key first.</string>
+    <string name="settings_error_models_need_key">Test a key to load models.</string>
+    <string name="settings_error_invalid_key">%1$s did not accept this key. Check it and try again.</string>
+    <string name="settings_error_quota">This key reached its %1$s limit. Wait a moment or check your plan.</string>
+    <string name="settings_error_overloaded">%1$s is busy right now. Try again in a moment.</string>
+    <string name="settings_error_network">Could not reach %1$s. Check your connection and try again.</string>
+    <string name="settings_error_timeout">%1$s did not answer in time. Try again.</string>
+    <string name="settings_error_server">%1$s had a problem. Try again in a moment.</string>
+    <string name="settings_error_provider_said">%1$s said: %2$s</string>
+    <string name="settings_error_storage_reset">Saved data was reset on this device. Add your key again.</string>
+    <string name="settings_error_unknown">Something went wrong. Try again.</string>
+</resources>

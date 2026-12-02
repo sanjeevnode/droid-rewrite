@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the app shell: MainActivity and navigation (presentation/main, presentation/navigation). -->
+<resources>
+    <!-- Bottom navigation -->
+    <string name="main_tab_home">Home</string>
+    <string name="main_tab_personalities">Personalities</string>
+    <string name="main_tab_settings">Settings</string>
+
+    <!-- Shown once after the encrypted stores had to be reset (the Keystore key was lost). -->
+    <string name="main_storage_reset">Your saved data was reset because this device\'s encryption key changed. Add your API keys again.</string>
+
+    <!-- Full screen while saved data cannot be decrypted because the Keystore is not answering. Nothing is deleted. -->
+    <string name="main_storage_unavailable_title">Can\'t open your data</string>
+    <string name="main_storage_unavailable_body">Android\'s secure key store isn\'t answering, so Rewrite can\'t decrypt your keys and settings. Nothing has been deleted. Rewrite keeps trying; restarting the phone often helps.</string>
+    <!-- The same notice when the settings could not be read for another reason (a disk error, for example). -->
+    <string name="main_storage_read_failed_body">Rewrite couldn\'t read your saved settings. Nothing has been deleted. Rewrite keeps trying; if this doesn\'t go away, restart your phone.</string>
+    <string name="main_storage_reset_action">Reset app data</string>
+    <string name="main_storage_resetting">Resetting…</string>
+    <string name="main_storage_reset_failed">Couldn\'t reset your data. Restart your phone and try again.</string>
+    <string name="main_storage_reset_confirm_title">Reset app data?</string>
+    <string name="main_storage_reset_confirm_body">This deletes your API keys, personalities, history and settings. You can\'t undo this.</string>
+    <string name="main_storage_reset_confirm">Reset</string>
+</resources>

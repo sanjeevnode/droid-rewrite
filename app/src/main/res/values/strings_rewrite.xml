@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the rewrite sheet (presentation/rewrite) and the Quick Settings tile (presentation/tile). -->
+<resources>
+    <!-- Sheet titles -->
+    <string name="rewrite_title_pick">Choose a personality</string>
+    <string name="rewrite_title_working">Rewriting</string>
+    <string name="rewrite_title_done">Rewritten</string>
+
+    <!-- Loading status line: "Rewriting with Gemini 3.8 Flash · Plain English (STE)" -->
+    <string name="rewrite_status">Rewriting with %1$s · %2$s</string>
+    <string name="rewrite_status_starting">Getting ready…</string>
+
+    <!-- Result -->
+    <string name="rewrite_view_result">Result</string>
+    <string name="rewrite_view_compare">Compare</string>
+    <string name="rewrite_comparing">Comparing…</string>
+    <string name="rewrite_model_description">Model %1$s</string>
+    <string name="rewrite_read_only_note">This app does not let other apps change its text. Copy the result instead.</string>
+
+    <!-- Actions -->
+    <string name="rewrite_replace">Replace</string>
+    <string name="rewrite_copy">Copy</string>
+    <string name="rewrite_copied">Copied</string>
+    <string name="rewrite_share">Share</string>
+    <string name="rewrite_retry">Retry</string>
+    <string name="rewrite_close">Close</string>
+
+    <!-- Nothing to rewrite -->
+    <string name="rewrite_empty_title">Nothing to rewrite</string>
+    <string name="rewrite_empty_selection">Select some text first.</string>
+    <string name="rewrite_empty_clipboard">Your clipboard is empty.</string>
+    <string name="rewrite_empty_share">The shared item has no text.</string>
+    <string name="rewrite_too_long_title">This text is too long</string>
+    <string name="rewrite_too_long_body">Rewrite takes up to %1$s characters at a time, and this text has %2$s. Try a shorter part.</string>
+    <string name="rewrite_private_clip_title">Your clipboard is private</string>
+    <string name="rewrite_private_clip_body">It holds something marked private, like a password, so Rewrite did not read or send it. Copy the text you want to rewrite.</string>
+
+    <!-- Errors: a headline that says what happened, then one line that says what to do. -->
+    <string name="rewrite_error_missing_key_title">Add your %1$s key</string>
+    <string name="rewrite_error_missing_key_message">Rewrite needs your %1$s API key. Add it in Settings.</string>
+    <string name="rewrite_error_invalid_key_title">%1$s did not accept your key</string>
+    <string name="rewrite_error_invalid_key_message">Check your %1$s key in Settings, or create a new one.</string>
+    <string name="rewrite_error_no_model_title_a">Choose a %1$s model</string>
+    <string name="rewrite_error_no_model_title_an">Choose an %1$s model</string>
+    <string name="rewrite_error_no_model_message">Rewrite needs a model before it can start. Pick one in Settings.</string>
+    <!-- The only action when Settings is the fix (no key or no model yet). -->
+    <string name="rewrite_open_settings">Open settings</string>
+    <string name="rewrite_error_quota_title">You reached your %1$s limit</string>
+    <string name="rewrite_error_quota_message">Wait a minute and try again, or check your %1$s plan.</string>
+    <string name="rewrite_error_overloaded_title">%1$s is busy right now</string>
+    <string name="rewrite_error_overloaded_message">Try again in a moment, or pick another model.</string>
+    <string name="rewrite_error_model_unavailable_title">This %1$s model is not available</string>
+    <string name="rewrite_error_model_unavailable_message">Pick another %1$s model in Settings.</string>
+    <string name="rewrite_error_bad_request_title">%1$s could not rewrite this text</string>
+    <string name="rewrite_error_bad_request_message">Try a shorter text, or pick another %1$s model.</string>
+    <string name="rewrite_error_server_title">%1$s had a problem</string>
+    <string name="rewrite_error_server_message">The problem is on the %1$s side. Try again in a moment.</string>
+    <string name="rewrite_error_network_title">Could not reach %1$s</string>
+    <string name="rewrite_error_network_message">Check your internet connection and try again.</string>
+    <string name="rewrite_error_timeout_title">%1$s took too long</string>
+    <plurals name="rewrite_error_timeout_message">
+        <item quantity="one">No answer in %1$d second. Try again, or give it more time with the Timeout setting.</item>
+        <item quantity="other">No answer in %1$d seconds. Try again, or give it more time with the Timeout setting.</item>
+    </plurals>
+    <string name="rewrite_error_empty_title">%1$s sent back no text</string>
+    <string name="rewrite_error_empty_message">Try again, or pick another %1$s model.</string>
+    <string name="rewrite_error_truncated_title">The rewrite was cut off</string>
+    <string name="rewrite_error_truncated_message">%1$s stopped at its length limit before the end. Select less text and try again.</string>
+    <string name="rewrite_error_storage_reset_title">Your saved settings were reset</string>
+    <string name="rewrite_error_storage_reset_message">This device could not unlock them. Add your API key again in Settings.</string>
+    <string name="rewrite_error_unknown_title">Something went wrong</string>
+    <string name="rewrite_error_unknown_message">Try again. If it keeps happening, pick another model.</string>
+
+    <!-- Saved data cannot be decrypted because the Keystore is not answering. The app explains more and offers a reset. -->
+    <string name="rewrite_storage_unavailable_title">Can\'t open your data</string>
+    <string name="rewrite_storage_unavailable_message">Android\'s secure key store isn\'t answering, so Rewrite can\'t read your keys. Nothing has been deleted. Wait a moment, or restart your phone and try again.</string>
+    <string name="rewrite_open_app">Open Rewrite</string>
+</resources>

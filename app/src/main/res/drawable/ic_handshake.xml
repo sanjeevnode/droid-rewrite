@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Sharp "handshake" (Apache-2.0). Tinted at the call site. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+    android:autoMirrored="false">
+    <group android:translateY="960">
+        <path android:fillColor="#FF000000" android:pathData="M474-40 79-435l302-302 146 146 28-28-214-214L68-560l39 39-57 57-94-94 387-387 124 124 124-124 394 394L474-40Zm1-112 397-399-282-282-67 67 146 146-142 142-146-146-189 189 29 29 149-149 56 56-149 149 28 28 149-149 57 57-149 149 28 28 149-149 56 56-149 149 29 29ZM359-665Z" />
+    </group>
+</vector>

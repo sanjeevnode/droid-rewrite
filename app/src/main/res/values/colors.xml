@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 銀朱 Ginshu: the seal. -->
+    <color name="ic_launcher_background">#FFC73E3A</color>
+    <!-- Window backgrounds before Compose draws: 白練 Shironeri paper and sumi-6 night ink. -->
+    <color name="window_light">#FFFCFAF2</color>
+    <color name="window_dark">#FF131410</color>
+    <!-- The window background for the current mode (values-night swaps it): the Android 12+ splash uses it. -->
+    <color name="window">@color/window_light</color>
+    <!-- 真朱 Shinshu: the platform widgets' accent (the "Try it" fields' cursor and selection handles). -->
+    <color name="accent">#FFAB3B3A</color>
+</resources>

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the Personalities tab and the personality editor (presentation/personalities). -->
+<resources>
+    <!-- List -->
+    <string name="personalities_title">Personalities</string>
+    <string name="personalities_hint">Tap to make one active. Long-press to reorder.</string>
+    <string name="personalities_new">New personality</string>
+    <string name="personalities_move_up">Move up</string>
+    <string name="personalities_move_down">Move down</string>
+    <string name="personalities_loading">Loading personalities</string>
+    <string name="personalities_delete_title">Delete “%1$s”?</string>
+    <string name="personalities_delete_body">This can\'t be undone.</string>
+    <string name="personalities_delete_confirm">Delete</string>
+    <string name="personalities_reset_title">Reset “%1$s”?</string>
+    <string name="personalities_reset_body">Its name, icon, prompt and model go back to the defaults.</string>
+    <string name="personalities_reset_confirm">Reset</string>
+    <string name="personalities_cancel">Cancel</string>
+    <string name="personalities_write_failed">Couldn\'t save that change. Try again.</string>
+
+    <!-- Editor -->
+    <string name="personalities_editor_title_edit">Edit personality</string>
+    <string name="personalities_editor_title_new">New personality</string>
+    <string name="personalities_editor_back">Back</string>
+    <string name="personalities_editor_save">Save</string>
+    <string name="personalities_editor_icon">Icon</string>
+    <string name="personalities_editor_icon_description">%1$s icon</string>
+    <string name="personalities_editor_more_icons">More icons</string>
+    <string name="personalities_editor_choose_icon">Choose an icon</string>
+    <string name="personalities_editor_name">Name</string>
+    <string name="personalities_editor_name_count">%1$d/%2$d</string>
+    <string name="personalities_editor_name_required">Give it a name.</string>
+    <string name="personalities_editor_prompt_placeholder">Rewrite the text below in…</string>
+    <string name="personalities_editor_prompt_help">Sent as the system prompt.</string>
+    <string name="personalities_editor_prompt_required">Write a prompt.</string>
+    <string name="personalities_editor_override">Model override</string>
+    <string name="personalities_editor_override_help">Use a set provider and model for this personality only.</string>
+    <string name="personalities_editor_provider">Provider</string>
+    <string name="personalities_editor_use_global">Use global</string>
+    <string name="personalities_editor_model">Model</string>
+    <string name="personalities_editor_model_global">Uses the model chosen on Home.</string>
+    <string name="personalities_editor_model_required">Choose a model, or set the provider back to Use global.</string>
+    <string name="personalities_editor_test">Test on sample</string>
+    <string name="personalities_editor_test_again">Test again</string>
+    <string name="personalities_editor_sample_text">hey team, so basically the meeting thing tomorrow is kind of moved to 3pm instead of 10am because a lot of people can\'t make it in the morning, also pls bring the slides if u have them, thx</string>
+    <string name="personalities_editor_testing">Testing…</string>
+    <string name="personalities_editor_testing_with">Testing with %1$s…</string>
+    <string name="personalities_editor_result">Result</string>
+    <string name="personalities_editor_reset">Reset to default</string>
+    <string name="personalities_editor_reset_title">Reset to default?</string>
+    <string name="personalities_editor_reset_body">The name, icon, prompt and model go back to the defaults.</string>
+    <string name="personalities_editor_reset_confirm">Reset</string>
+    <string name="personalities_editor_write_failed">Couldn\'t save. Your edits are still here. Try again.</string>
+    <string name="personalities_editor_discard_title">Discard changes?</string>
+    <string name="personalities_editor_discard_body">Your edits to this personality will be lost.</string>
+    <string name="personalities_editor_discard_confirm">Discard</string>
+    <string name="personalities_editor_keep_editing">Keep editing</string>
+
+    <!-- Errors: what happened (title) and what to do (message). -->
+    <string name="personalities_error_missing_key_title">No %1$s key.</string>
+    <string name="personalities_error_missing_key_message">Add your %1$s API key in Settings.</string>
+    <string name="personalities_error_invalid_key_title">%1$s rejected the API key.</string>
+    <string name="personalities_error_invalid_key_message">Check the key in Settings.</string>
+    <string name="personalities_error_no_model_title_a">Choose a %1$s model.</string>
+    <string name="personalities_error_no_model_title_an">Choose an %1$s model.</string>
+    <string name="personalities_error_no_model_message">Pick one on Home, or give this personality its own model.</string>
+    <string name="personalities_error_quota_title">%1$s quota reached.</string>
+    <string name="personalities_error_quota_message">Wait a moment, or check your plan with %1$s.</string>
+    <string name="personalities_error_overloaded_title">%1$s is busy right now.</string>
+    <string name="personalities_error_overloaded_message">Try again in a moment.</string>
+    <string name="personalities_error_model_unavailable_title">This model is not available.</string>
+    <string name="personalities_error_model_unavailable_message">Choose another model.</string>
+    <string name="personalities_error_bad_request_title">%1$s could not handle the request.</string>
+    <string name="personalities_error_bad_request_message">See the details, or try another model.</string>
+    <string name="personalities_error_server_title">%1$s had a problem.</string>
+    <string name="personalities_error_server_message">Try again in a moment.</string>
+    <string name="personalities_error_network_title">No connection.</string>
+    <string name="personalities_error_network_message">Check your internet connection and try again.</string>
+    <plurals name="personalities_error_timeout_title">
+        <item quantity="one">No answer in %d second.</item>
+        <item quantity="other">No answer in %d seconds.</item>
+    </plurals>
+    <string name="personalities_error_timeout_message">Try again, or allow more time in Settings.</string>
+    <string name="personalities_error_empty_title">%1$s sent back no text.</string>
+    <string name="personalities_error_empty_message">Try again, or try another model.</string>
+    <string name="personalities_error_truncated_title">The rewrite was cut off.</string>
+    <string name="personalities_error_truncated_message">%1$s stopped at its length limit. Try a shorter sample.</string>
+    <string name="personalities_error_storage_reset_title">Saved data was reset.</string>
+    <string name="personalities_error_storage_reset_message">Add your API keys again in Settings.</string>
+    <string name="personalities_error_unknown_title">Something went wrong.</string>
+    <string name="personalities_error_unknown_message">Try again.</string>
+    <string name="personalities_error_details_status">HTTP %1$d</string>
+</resources>
