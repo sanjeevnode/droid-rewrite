@@ -139,67 +139,124 @@ request.
 
 A push to the **`release/prod`** branch also does two more things:
 
-- it builds the APK, signed with your keystore;
+- it builds the APK, signed with the release key;
 - it publishes a GitHub release named `Rewrite 1.0.<run number>` (tag `v1.0.<run number>`), with the APK and its
   SHA-256 checksum attached.
 
-### Create the signing keystore (once)
+Every release is signed with the same certificate. Its SHA-256 fingerprint is:
 
-Do this on your own computer. You need a JDK's `keytool` (Android Studio includes one) and the
-[GitHub CLI](https://cli.github.com/), signed in with `gh auth login`.
-
-```bash
-keytool -genkeypair -v -keystore rewrite-release.jks -alias rewrite -keyalg RSA -keysize 4096 -validity 10000
+```
+0A:88:50:20:33:47:8B:70:49:F2:6B:15:9B:75:13:4E:96:AC:56:F5:C8:3D:D0:0E:9F:2B:5F:49:A4:DF:0D:47
 ```
 
-On Windows, if `keytool` is not found, use `"C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"` instead.
+To check a downloaded APK, run `apksigner verify --print-certs rewrite-1.0.<n>.apk` (from the Android SDK
+build-tools) and compare the `SHA-256 digest` line.
 
-keytool asks for one password. It makes a PKCS12 keystore (the default since JDK 9), which uses the same password for
-the store and the key, so it never asks for a separate key password.
+### Where the signing values come from
 
-Keep `rewrite-release.jks` and its password safe (for example in a password manager), and keep them out of the
-repository (`.gitignore` already excludes `*.jks`). You must sign every update with the same key: if you lose it, phones
-cannot install a new version over the old one.
+The release signing configuration (`app/build.gradle.kts`) needs four values. For each one it reads
+`local.properties` first, then the environment variable with the same name:
 
-### Add the secrets
+| Name | Value |
+| --- | --- |
+| `RELEASE_KEYSTORE_PATH` | Path to the keystore. A relative path starts at the repository root. |
+| `KEYSTORE_PASSWORD` | The keystore password. |
+| `KEY_ALIAS` | `rewrite` |
+| `KEY_PASSWORD` | The same password as `KEYSTORE_PASSWORD`. |
 
-The release job reads four repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.
+- **On your computer:** the values are in `local.properties`, which `.gitignore` already excludes. Every local
+  `assembleRelease` is then signed with the release key.
+- **In CI:** the release job decodes the keystore from the repository secrets and passes the values as environment
+  variables. CI has no `local.properties`.
+- **Without any values:** `assembleRelease` builds an unsigned APK (`app-release-unsigned.apk`), as the check job does
+  on every push.
 
-Upload the keystore. On Windows (PowerShell):
+Gradle needs JDK 17 or newer. If `java -version` in your terminal shows an older JDK, point `JAVA_HOME` at a newer one
+first. On Windows (PowerShell), for example:
 
 ```powershell
-gh secret set KEYSTORE_BASE64 --repo sanjeevnode/droid-rewrite --body ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\rewrite-release.jks")))
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
 ```
 
-On macOS or Linux:
+### Set up signing (once)
 
-```bash
-base64 < rewrite-release.jks | tr -d '\n' | gh secret set KEYSTORE_BASE64 --repo sanjeevnode/droid-rewrite
-```
+The release key already exists, so only do this for a new project. Never make a new key for Rewrite: every update must
+be signed with the same key, or phones cannot install it over the old version.
 
-Then add the password twice and the alias. `gh secret set` asks for each password; for both, enter the password you
-gave keytool.
+You need a JDK's `keytool` (Android Studio includes one) and the [GitHub CLI](https://cli.github.com/), signed in
+with `gh auth login`.
 
-```bash
-gh secret set KEYSTORE_PASSWORD --repo sanjeevnode/droid-rewrite
-```
+1. In the repository root, create a `.signing/` folder and ignore it on this computer only. `.git/info/exclude` is
+   never committed, so `.gitignore` stays unchanged:
 
-```bash
-gh secret set KEY_PASSWORD --repo sanjeevnode/droid-rewrite
-```
+   ```bash
+   mkdir .signing
+   ```
 
-```bash
-gh secret set KEY_ALIAS --repo sanjeevnode/droid-rewrite --body rewrite
-```
+   ```bash
+   echo .signing/ >> .git/info/exclude
+   ```
 
-Check that all four are there:
+2. Create the keystore. keytool asks for one password. It makes a PKCS12 keystore (the default since JDK 9), which
+   uses the same password for the store and the key:
 
-```bash
-gh secret list --repo sanjeevnode/droid-rewrite
-```
+   ```bash
+   keytool -genkeypair -v -keystore .signing/rewrite-release.jks -alias rewrite -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+   On Windows, if `keytool` is not found, use `"C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"` instead.
+
+3. Add the four values to `local.properties`, below `sdk.dir`:
+
+   ```properties
+   RELEASE_KEYSTORE_PATH=.signing/rewrite-release.jks
+   KEYSTORE_PASSWORD=<the keytool password>
+   KEY_ALIAS=rewrite
+   KEY_PASSWORD=<the same password>
+   ```
+
+4. Add the four repository secrets for CI. They must be **secrets**, not variables. Upload the keystore on Windows
+   (PowerShell):
+
+   ```powershell
+   gh secret set KEYSTORE_BASE64 --repo sanjeevnode/droid-rewrite --body ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\.signing\rewrite-release.jks")))
+   ```
+
+   Or on macOS or Linux:
+
+   ```bash
+   base64 < .signing/rewrite-release.jks | tr -d '\n' | gh secret set KEYSTORE_BASE64 --repo sanjeevnode/droid-rewrite
+   ```
+
+   Then add the password twice and the alias. `gh secret set` asks for each password; for both, enter the keytool
+   password:
+
+   ```bash
+   gh secret set KEYSTORE_PASSWORD --repo sanjeevnode/droid-rewrite
+   ```
+
+   ```bash
+   gh secret set KEY_PASSWORD --repo sanjeevnode/droid-rewrite
+   ```
+
+   ```bash
+   gh secret set KEY_ALIAS --repo sanjeevnode/droid-rewrite --body rewrite
+   ```
+
+5. Check that all four secrets are there:
+
+   ```bash
+   gh secret list --repo sanjeevnode/droid-rewrite
+   ```
+
+6. Back up `.signing/rewrite-release.jks` and its password outside the repository, for example in a password manager.
+   The `.signing/` folder exists only on this computer: deleting or re-cloning the repository loses it.
 
 If a release run started before the secrets existed, its release job stops at "Decode the signing keystore". Add the
 secrets, then open that run in the Actions tab and choose **Re-run failed jobs**.
+
+GitHub hides secret values in logs, so the release job's log shows `***` wherever the alias `rewrite` appears. File
+names and the release itself are not affected.
 
 ### Publish a release
 
